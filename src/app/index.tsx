@@ -28,7 +28,7 @@ export default function Home() {
       <Title>{all.length ? 'Your patterns' : 'No patterns yet'}</Title>
       {all.length ? null : <Body>Choose a photo and Stitchgrain turns it into a cross-stitch chart, with the threads to buy.</Body>}
       {all.map((p) => <PatternCard key={p.id} p={p} done={d.done[p.id]} />)}
-      <Button label={all.length ? 'New pattern' : 'Choose a photo'} big kind={all.length ? 'quiet' : 'primary'} onPress={make} />
+      <Button label={all.length ? 'New pattern' : 'Choose a photo'} big={!all.length} kind={all.length ? 'quiet' : 'primary'} onPress={make} />
       {all.length && !canKeepMore(d, pro) ? <Muted>One pattern at a time is free. Stitchgrain Pro keeps as many as you like.</Muted> : null}
       <Button label="Settings" kind="quiet" onPress={() => router.push('/settings')} />
     </Screen>

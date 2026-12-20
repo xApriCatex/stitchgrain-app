@@ -86,7 +86,7 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
       {/* At the largest text sizes this part scrolls, so the chart always keeps near half the screen. */}
       <ScrollView style={st.under} contentContainerStyle={st.foot} alwaysBounceVertical={false}>
         <Muted style={{ textAlign: 'center' }}>{made === total ? 'Every stitch is done.'
-          : mode === 'mark' ? 'Tap or draw to mark stitches. Saved as you go. Two fingers zoom.' : `${(total - made).toLocaleString()} stitches left. Pinch to zoom; symbols show close up.`}</Muted>
+          : mode === 'mark' ? 'Tap or draw to mark stitches. Saved as you go. Two fingers zoom.' : `${(total - made).toLocaleString()} stitches left. Pinch to zoom; symbols show close up.${made ? '' : ' Each stitch is pale until you mark it.'}`}</Muted>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.bleed} contentContainerStyle={st.strip} accessibilityRole="radiogroup">
           {list.map((t) => {
             const on = focus === t.place, left = t.total - t.done;
