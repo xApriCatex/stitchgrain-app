@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { CutOut } from '../../modules/cut-out';
 import type { Picture } from './chart';
+import { dropTemp } from './temp';
 
 export const PHOTO_FAILED = "That photo couldn't be opened. Nothing was changed. Try another, or save a fresh copy of it to Photos first.";
 const LONGEST = 1600;
@@ -20,18 +21,18 @@ export async function pickPhoto(): Promise<Photo | null> {
   try {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, exif: false });
     const a = r.canceled ? null : r.assets?.[0];
-    return a ? await openPhoto(a.uri, a.width, a.height) : null;
+    if (!a) return null;
+    try { return await openPhoto(a.uri); } finally { dropTemp(a.uri); }
   } catch (e) {
     console.warn('photo', e);
     throw new Error(PHOTO_FAILED);
   } finally { picking = false; }
 }
 
-export async function openPhoto(uri: string, w: number, h: number): Promise<Photo> {
+export async function openPhoto(uri: string): Promise<Photo> {
   // Saved afresh: sideways photos come out upright, and every format comes out as one Skia can read.
-  const job = ImageManipulator.manipulate(uri);
-  if (Math.max(w, h) > LONGEST || !w || !h) job.resize(w >= h ? { width: LONGEST } : { height: LONGEST });
-  const out = await (await job.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
+  // Shrunk while it is read, so a 48-megapixel photo is never held in memory whole.
+  const out = await (await ImageManipulator.manipulate(uri, { maxWidth: LONGEST, maxHeight: LONGEST }).renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
   const img = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(out.uri));
   if (!img) throw new Error('unreadable');
   return { img, uri: out.uri };
@@ -80,4 +81,5 @@ export async function subjectOf(p: Photo): Promise<SkImage | null> {
     const b64 = await CutOut?.subject(p.uri);
     return b64 ? Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(b64)) : null;
   } catch (e) { console.warn('cut-out', e); return null; } // the chart simply keeps its background
+  finally { dropTemp(p.uri); } // the last reader of the app's own copy
 }

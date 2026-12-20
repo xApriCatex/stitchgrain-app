@@ -14,7 +14,7 @@ export default function Home() {
   const { pro } = usePro();
   if (!d.settings.onboarded && !unreadable()) return <Redirect href="/welcome" />;
   const all = listed(d);
-  const make = () => router.push(canKeepMore(d, pro) ? '/new' : '/pro');
+  const make = () => router.push('/new');
   return (
     <Screen>
       <Title>{all.length ? 'Your patterns' : 'No patterns yet'}</Title>

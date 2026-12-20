@@ -149,7 +149,7 @@ export function ChartView({ pattern: p, done, focus, label, onMark }: {
   const draw = Gesture.Pan().maxPointers(1).minDistance(6)
     .onStart((e) => { stroke(e.x - e.translationX, e.y - e.translationY, true); stroke(e.x, e.y, false); })
     .onUpdate((e) => { stroke(e.x, e.y, false); })
-    .onFinalize((_, ok) => { last.set({ c: -1, r: -1 }); if (ok) scheduleOnRN(report, [], true); });
+    .onFinalize(() => { last.set({ c: -1, r: -1 }); scheduleOnRN(report, [], true); }); // a stroke cut short ends too
   const tap = Gesture.Tap().onEnd((e, ok) => { if (ok) { stroke(e.x, e.y, true); last.set({ c: -1, r: -1 }); scheduleOnRN(report, [], true); } });
   const gesture = onMark ? Gesture.Simultaneous(pinch, Gesture.Exclusive(draw, tap)) : Gesture.Simultaneous(pinch, move);
 

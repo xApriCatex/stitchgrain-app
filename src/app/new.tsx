@@ -40,8 +40,9 @@ export default function New() {
   const [most, setMost] = useState(20);
   const [name, setName] = useState('');
   const [step, setStep] = useState<'frame' | 'chart'>('frame');
-  const [made, setMade] = useState<{ key: string; chart: Made } | null>(null);
+  const [made, setMade] = useState<{ key: string; chart: Made; missed: boolean } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [serial, setSerial] = useState(0); // which photo a chart was made from
   const [id] = useState(() => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`);
   const [again, setAgain] = useState(0);
   const turn = useRef(0), photo = useRef(0);
@@ -53,17 +54,18 @@ export default function New() {
     const mid = (v: number, part: number, all: number) => Math.max(0, Math.min(all - part, v * all - part / 2));
     return { w, h, x: mid(at.x, w, iw), y: mid(at.y, h, ih) };
   }, [img, frame, at]);
-  const key = crop && step === 'chart' ? [crop.x, crop.y, crop.w, crop.h, wide, most, ground, again].join() : null;
+  const key = crop && step === 'chart' ? [serial, crop.x, crop.y, crop.w, crop.h, wide, most, ground, again].join() : null;
 
   useEffect(() => {
+    const mine = ++turn.current; // only the newest request may land, and none once the page goes back to the photo
     if (!key || !img || !crop) return;
-    const mine = ++turn.current; // only the newest request may land
     // A photo that cannot be read fails inside the promise, so it is caught with the rest.
     Promise.resolve().then(() => {
       const px = pixels(img, crop, Number(wide));
-      return chartOf(px, Number(wide), most, (ground === 'leave' && mask && stitchesIn(mask, crop, px, Number(wide))) || undefined);
+      const only = ground === 'leave' && mask ? stitchesIn(mask, crop, px, Number(wide)) : undefined;
+      return chartOf(px, Number(wide), most, only ?? undefined).then((chart) => ({ key, chart, missed: only === null }));
     })
-      .then((chart) => { if (turn.current === mine) { setMade({ key, chart }); setFailed(null); } })
+      .then((next) => { if (turn.current === mine) { setMade(next); setFailed(null); } })
       .catch((e) => { console.warn('chart', e); if (turn.current === mine) setFailed(key); });
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the key names everything the chart depends on
 
@@ -72,7 +74,7 @@ export default function New() {
       const next = await pickPhoto();
       if (!next) return;
       const mine = ++photo.current;
-      setMask(null); setGround('keep');
+      setMask(null); setGround('keep'); setSerial(mine);
       void subjectOf(next).then((m) => { if (photo.current === mine) setMask(m); });
       setImg(next.img); setAt({ zoom: 1, x: 0.5, y: 0.5 }); setStep('frame'); setMade(null);
     } catch (e) { notify("Couldn't open the photo", (e as Error).message); }
@@ -147,6 +149,7 @@ export default function New() {
       ) : (
         <Body style={{ textAlign: 'center' }}>{`${pattern!.w} by ${pattern!.h} stitches, ${pattern!.threads.length} threads. About ${s!.wide.toFixed(1)} by ${s!.high.toFixed(1)} inches on 14-count fabric.`}</Body>
       )}
+      {ready && made!.missed ? <Body accessibilityLiveRegion="polite">The main subject is hardly in this frame, so the background is still in the chart. Go back and frame the subject to leave the background bare.</Body> : null}
       {hint ? <Muted>{hint}</Muted> : null}
       {mask ? (
         <>
