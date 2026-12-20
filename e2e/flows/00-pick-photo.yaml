@@ -1,0 +1,30 @@
+# First launch from nothing: the welcome, then a photo tapped in the phone's own picker. It ends at that tap, so nothing
+# reads the screen while Apple hands the photo over; run.sh waits for the photo itself, then runs 01 in the same open app.
+appId: app.stitchgrain
+name: A photo is picked
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Stitch your own photo.*"
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 01-welcome
+- scrollUntilVisible:
+    element: "Choose a photo"
+    direction: DOWN
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn: "Choose a photo"
+- extendedWaitUntil:
+    visible: "Start with a photo"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 02-start
+- tapOn: "Choose a photo"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 02b-picker
+- tapOn:
+    text: "Photo, .*"
+    index: 0

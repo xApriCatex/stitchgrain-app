@@ -170,6 +170,20 @@ xcrun simctl shutdown "$UDID" || true
 xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b | tail -1
 
+# Apple's photo service holds a picked photo back while the robot keeps reading the screen: it came only after the robot had
+# stopped looking (runs 50562734860, 50566020196, 50576541435). So nothing looks: the sign is the app's own upright copy of
+# the photo in its cache, whole (the same size twice). Not there after 4 minutes of quiet is the app's failure.
+photo_arrived() {
+  local DIR SIZE LAST="" T0=$SECONDS
+  DIR="$(container)/Library/Caches/ImageManipulator"
+  while [ $((SECONDS - T0)) -lt 240 ]; do
+    SIZE="$(find "$DIR" -type f -size +0 -exec stat -f %z {} + 2>/dev/null | head -1)"
+    if [ -n "$SIZE" ] && [ "$SIZE" = "$LAST" ]; then echo "The photo arrived ($SIZE bytes) $((SECONDS - T0)) s after the robot let go"; return 0; fi
+    LAST="$SIZE"; sleep 1
+  done
+  echo "FAILED: the picked photo never reached the app in 240 s with nothing reading the screen"; return 1
+}
+
 # One warm-up start of the robot, judged by nothing, so flow 01 meets a settled phone (43fq). It has its own time limit.
 maestro --device "$UDID" test "$HERE/warmup.yaml" --debug-output="$OUT/warmup" --flatten-debug-output >"$OUT/warmup.txt" 2>&1 &
 WARM=$!
@@ -177,7 +191,7 @@ for _ in $(seq 1 300); do kill -0 "$WARM" 2>/dev/null || break; sleep 1; done
 if kill -0 "$WARM" 2>/dev/null; then kill "$WARM" 2>/dev/null; echo "Robot warm-up: gave up after 5 minutes"; else echo "Robot warm-up: done"; fi
 
 # The flows, in order (APP-CHECKLIST 43ag): every one must exist and run, and a flow file not in this list fails.
-FLOWS="01-make-pattern 02-mark 03-threads 04-settings 05-delete-cancel 06-delete"
+FLOWS="00-pick-photo 01-make-pattern 02-mark 03-threads 04-settings 05-delete-cancel 06-delete"
 FAILED=0
 for X in "$HERE"/flows/*.yaml; do
   case " $FLOWS " in *" $(basename "$X" .yaml) "*) ;; *) echo "FAILED: flow $(basename "$X") is not in the list in run.sh"; FAILED=1 ;; esac
@@ -204,7 +218,8 @@ for F in $FLOWS; do
   if [ ! -f "$FLOW" ]; then echo "FAILED: flow $F.yaml is missing"; FAILED=1; continue; fi
   VERDICT=fail
   for TRY in 1 2; do
-    close_app || { FAILED=1; CODE=1; break; }
+    # 01 goes on in the app 00 left open with the photo in it.
+    case "$F" in 01-*) ;; *) close_app || { FAILED=1; CODE=1; break; } ;; esac
     maestro --device "$UDID" test "$FLOW" \
       --test-output-dir="$OUT/$F" --debug-output="$OUT/$F/debug" --flatten-debug-output \
       --format=JUNIT --output="$OUT/$F.xml" 2>&1 | tee "$OUT/$F.console"
@@ -234,12 +249,14 @@ for F in $FLOWS; do
       exit 75
     fi
     python3 "$HERE/failure_report.py" "$OUT/$F" "$UDID" || true
-    # Every later flow needs the pattern from 01.
-    case "$F" in 01-*) break ;; esac
+    # Every later flow needs the photo from 00 and the pattern from 01.
+    case "$F" in 00-*|01-*) break ;; esac
     continue
   fi
   # What the app really stored after each flow: the screen saying it is not proof that it was saved.
   case "$F" in
+    00-*)
+      photo_arrived || { FAILED=1; stood; break; } ;;
     01-*)
       check_rows "holds one whole pattern with no marks" "1|1|1|1;" "select count(*), json_extract(json,'$.w') = 120, length(json_extract(json,'$.cells')) = json_extract(json,'$.w') * json_extract(json,'$.h'), json_array_length(json,'$.threads') between 5 and 20 from item where kind = 'pattern'" || { FAILED=1; break; }
       check_rows "has an empty progress row of the right length" "1|1;" "select length(replace(trim(d.json,'\"'),'0','')) = 0, length(trim(d.json,'\"')) = (length(json_extract(p.json,'$.cells')) + 3) / 4 from item d join item p on p.id = d.id and p.kind = 'pattern' where d.kind = 'done'" || { FAILED=1; break; }

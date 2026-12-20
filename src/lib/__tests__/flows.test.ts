@@ -11,7 +11,8 @@ test.each(flows)('%s names the app and leaves closing it to the Mac', f => {
   expect(t).toMatch(/^appId: app\.stitchgrain$/m);
   expect(t).not.toMatch(/^- (stopApp|killApp|launchApp)\s*$/m);
   expect(t).not.toMatch(/clearState/);
-  expect((t.match(/^- launchApp:\n {4}stopApp: false$/gm) ?? []).length).toBe(1);
+  // 01 goes on in the app 00 left open with the photo in it; a launch there would lose the photo.
+  expect((t.match(/^- launchApp:\n {4}stopApp: false$/gm) ?? []).length).toBe(f.startsWith('01-') ? 0 : 1);
   expect(t).not.toMatch(/\t/);
   // check_shots.py finds each screenshot by this exact spelling: one written another way would never be checked (43ax).
   expect((t.match(/takeScreenshot/g) ?? []).length).toBe((t.match(/^- takeScreenshot: [\w-]+$/gm) ?? []).length);
