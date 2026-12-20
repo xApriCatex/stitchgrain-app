@@ -21,6 +21,7 @@ import { useC } from '@/theme';
 type Frame = 'whole' | 'square' | 'tall' | 'wide';
 const FRAMES: [Frame, string][] = [['whole', 'Whole'], ['square', 'Square'], ['tall', 'Tall'], ['wide', 'Wide']];
 const SIZES: [string, string][] = [['80', 'Small'], ['120', 'Medium'], ['160', 'Large']];
+const OPENING = 'Opening the photo…';
 const BROKE = "The chart couldn't be made. Nothing was lost.";
 const MISSED = 'The main subject is hardly in this frame, so the background is still in the chart. Go back and frame the subject to leave the background bare.';
 const THREADS = [10, 20, 30, 40];
@@ -46,6 +47,7 @@ export default function New() {
   const [failed, setFailed] = useState<string | null>(null);
   const [serial, setSerial] = useState(0); // which photo a chart was made from
   const [id] = useState(() => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`);
+  const [opening, setOpening] = useState(false); // the picker is up, or iOS is still fetching the photo chosen in it
   const [again, setAgain] = useState(0);
   const turn = useRef(0), photo = useRef(0);
 
@@ -76,6 +78,8 @@ export default function New() {
   useEffect(() => { if (spoken) AccessibilityInfo.announceForAccessibility(spoken); }, [spoken, key]);
 
   const choose = async () => {
+    if (opening) return;
+    setOpening(true);
     try {
       const next = await pickPhoto();
       if (!next) return;
@@ -84,6 +88,7 @@ export default function New() {
       void subjectOf(next).then((m) => { if (photo.current === mine) setMask(m); });
       setImg(next.img); setAt({ zoom: 1, x: 0.5, y: 0.5 }); setStep('frame'); setMade(null);
     } catch (e) { notify("Couldn't open the photo", (e as Error).message); }
+    finally { setOpening(false); }
   };
 
   const pattern = useMemo<Pattern | null>(() => (made ? { id, name: 'My pattern', made: today(), w: made.chart.w, h: made.chart.h,
@@ -94,7 +99,8 @@ export default function New() {
       <Screen edges={['left', 'right', 'bottom']}>
         <H2>Start with a photo</H2>
         <Body>Clear, bright photos with one main subject stitch best: a pet, a face close up, a house, a boat.</Body>
-        <Button label="Choose a photo" big onPress={() => { void choose(); }} hint="Opens your photos. Stitchgrain sees only the one you choose." />
+        <Button label={opening ? OPENING : 'Choose a photo'} big disabled={opening} onPress={() => { void choose(); }} hint="Opens your photos. Stitchgrain sees only the one you choose." />
+        {opening ? <Muted>A photo kept in iCloud can take a minute to arrive.</Muted> : null}
         <Muted>The photo is never uploaded, and Stitchgrain does not keep a copy of it.</Muted>
       </Screen>
     );
@@ -127,7 +133,7 @@ export default function New() {
           <Button label="Further" kind="quiet" disabled={at.zoom <= 1} onPress={() => zoomTo(at.zoom * 0.8)} />
         </Pair>
         <Button label="Make the chart" big onPress={() => setStep('chart')} />
-        <Button label="Choose another photo" kind="quiet" onPress={() => { void choose(); }} />
+        <Button label={opening ? OPENING : 'Choose another photo'} kind="quiet" disabled={opening} onPress={() => { void choose(); }} />
       </Screen>
     );
   }

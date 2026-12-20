@@ -28,9 +28,10 @@ name: A photo becomes a kept pattern
 - tapOn:
     text: "Photo, .*"
     index: 0
+# A freshly started simulator took 66 to 85 s to hand over its first photo (run 50562734860), the app idle meanwhile.
 - extendedWaitUntil:
     visible: "Make the chart"
-    timeout: 60000
+    timeout: 240000
 - waitForAnimationToEnd
 - takeScreenshot: 03-frame
 - tapOn: "Make the chart"
