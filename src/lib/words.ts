@@ -11,7 +11,7 @@ export function setAmerican(v: boolean) { us = v; }
 /** The text as this phone's owner spells it. Anything that is not text passes through unchanged. */
 export function say<T>(text: T): T {
   if (!us) return text;
-  if (typeof text === 'string') return text.replace(/([Cc])olour/g, '$1olor').replace(/([Gg])rey/g, '$1ray') as T;
+  if (typeof text === 'string') return text.replace(/([Cc])olour/g, '$1olor').replace(/([Gg])rey/g, '$1ray').replace(/\b([Aa])dverts\b/g, '$1ds') as T;
   if (Array.isArray(text)) return text.map(x => (typeof x === 'string' ? say(x) : x)) as T;
   return text;
 }

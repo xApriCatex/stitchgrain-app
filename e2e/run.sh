@@ -170,18 +170,18 @@ xcrun simctl shutdown "$UDID" || true
 xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b | tail -1
 
-# Apple's photo service holds a picked photo back while the robot keeps reading the screen: it came only after the robot had
-# stopped looking (runs 50562734860, 50566020196, 50576541435). So nothing looks: the sign is the app's own upright copy of
-# the photo in its cache, whole (the same size twice). Not there after 4 minutes of quiet is the app's failure.
+# Apple's photo service can take most of a minute to hand a picked photo over, longer while the robot reads the screen (runs
+# 50562734860, 50566020196, 50576541435). So nothing looks meanwhile. The sign is the folder the app saves its upright copy
+# in, written to since this flow began: the copy itself is gone a second later, once the cut-out has read it (run
+# 50578775911 missed it for that reason). Not written after 4 minutes of quiet is the app's failure; 01 then proves the page.
 photo_arrived() {
-  local DIR SIZE LAST="" T0=$SECONDS
+  local DIR T0=$SECONDS
   DIR="$(container)/Library/Caches/ImageManipulator"
-  while [ $((SECONDS - T0)) -lt 240 ]; do
-    SIZE="$(find "$DIR" -type f -size +0 -exec stat -f %z {} + 2>/dev/null | head -1)"
-    if [ -n "$SIZE" ] && [ "$SIZE" = "$LAST" ]; then echo "The photo arrived ($SIZE bytes) $((SECONDS - T0)) s after the robot let go"; return 0; fi
-    LAST="$SIZE"; sleep 1
+  while [ $((SECONDS - T0)) -lt "${PHOTO_WAIT:-240}" ]; do
+    if [ -d "$DIR" ] && [ "$DIR" -nt "$OUT/.picking" ]; then echo "The photo arrived $((SECONDS - T0)) s after the robot let go"; return 0; fi
+    sleep 1
   done
-  echo "FAILED: the picked photo never reached the app in 240 s with nothing reading the screen"; return 1
+  echo "FAILED: the picked photo never reached the app in ${PHOTO_WAIT:-240} s with nothing reading the screen"; return 1
 }
 
 # One warm-up start of the robot, judged by nothing, so flow 01 meets a settled phone (43fq). It has its own time limit.
@@ -216,6 +216,7 @@ for F in $FLOWS; do
   FLOW="$HERE/flows/$F.yaml"
   echo "==== $F ===="
   if [ ! -f "$FLOW" ]; then echo "FAILED: flow $F.yaml is missing"; FAILED=1; continue; fi
+  [ "$F" != 00-pick-photo ] || touch "$OUT/.picking"
   VERDICT=fail
   for TRY in 1 2; do
     # 01 goes on in the app 00 left open with the photo in it.

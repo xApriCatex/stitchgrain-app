@@ -16,5 +16,6 @@ test('British words stay British off American phones', () => {
 test('an American phone sees American spelling and dates', () => {
   setAmerican(true);
   expect(say('Colour it. 3 coloured, colouring')).toBe('Color it. 3 colored, coloring');
+  expect(say('No account, no adverts. An inadvertent tap')).toBe('No account, no ads. An inadvertent tap');
   expect(say(['Your first ', 14, ' coloured'])).toEqual(['Your first ', 14, ' colored']);
 });
