@@ -1,7 +1,7 @@
 # Outside read 5: the last fixes before the build (read only)
 
 Stitchgrain is an iPhone app (Expo, React Native, TypeScript): a photo becomes a cross-stitch chart. Do not edit anything.
-Read the two newest commits (`git show HEAD`, `git show HEAD~1`) against the code as it is now. HEAD~1 answers your read 4; HEAD
+Read `git diff d57f090 0b629e4` against the code as it is now. Its first part answers your read 4; the rest
 fixes the first half of a checklist audit. Check only what they changed:
 
 1. `src/lib/pro.native.ts`: the keychain read again after launch (`keyUnread`), overlapping purchases (`buyRun`, `openBuys`, `crossed`).

@@ -118,3 +118,13 @@ test('42p/43x: what was deleted cannot be read out of the file', () => {
     expect(raw()).not.toMatch(/Grandma Edith|QZQZ/);
   } finally { mockDb = memory; d.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('damaged progress is set aside as it was found, counted once, and never replaced by the empty one', () => {
+  mockDb.exec('DELETE FROM item');
+  const a = launch(); a.loadAll(); save(a, 'pattern1');
+  mockDb.exec("UPDATE item SET json = '{torn marks' WHERE kind = 'done'");
+  const b = launch();
+  expect(b.loadAll().done).toEqual({ pattern1: none });
+  expect(b.loadProblem()).toBe(1);
+  expect(mockDb.prepare("SELECT json FROM item WHERE kind = 'bad:done'").all().map((r: { json: string }) => r.json)).toEqual(['{torn marks']);
+});

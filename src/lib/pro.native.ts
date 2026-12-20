@@ -131,8 +131,13 @@ async function remember(v: '0' | '1'): Promise<boolean> {
 
 // The keychain did not answer, so a newer decision may be waiting in it: it is read again at every check until it does.
 let keyUnread = false;
-/** The remembered answer: the newer of the two copies; undefined if neither could be read. */
+/** The remembered answer. What Apple has said since the app opened comes before either saved copy, which may have failed to take it. */
 async function recall(): Promise<string | null | undefined> {
+  const saved = await readCopies();
+  return latest ? latest.v : saved;
+}
+/** The newer of the two copies; undefined if neither could be read. */
+async function readCopies(): Promise<string | null | undefined> {
   let fromFile: Decision | null = null;
   // Rule 43ci: the file is the authority. One that is there but can't be read or makes no sense (torn, damaged) is
   // unknown, never a reason to trust the keychain's copy, which may be older (a refund it failed to save). The keychain
@@ -293,7 +298,9 @@ function listen(kit: typeof IAP): boolean {
     });
     kit.purchaseErrorListener(e => {
       if (isPending(e.code)) return waiting();
-      if (crossed) return; // whose error this is cannot be told: each purchase's own answer says it, in buy()
+      // Whose error this is cannot be told: each purchase's own answer says it, in buy(). One already given up on says
+      // nothing, and never frees the buttons of a Restore.
+      if (crossed || restoring || !state.busy) return;
       set({ busy: false, error: e.code === kit.ErrorCode.UserCancelled ? null : e.message || NO_STORE });
     });
   } catch {
@@ -409,6 +416,7 @@ function armBuyTimer() {
   buyTimer = setTimeout(() => {
     buyTimer = null;
     if (!state.busy || restoring || AppState.currentState !== 'active') return; // off screen: the next return starts it again
+    buyRun++; // what it answers later no longer touches the buttons
     set({ busy: false });
     void refresh();
   }, BUY_MS);

@@ -134,8 +134,8 @@ driver_never_started() {
 crashed() { sleep 5; [ -n "$(find "$HOME/Library/Logs/DiagnosticReports" -type f -newer "$OUT/.started" -iname "*$NAME*" 2>/dev/null)" ]; }
 booted() { xcrun simctl list devices | grep "$UDID" | grep -q "(Booted)"; }
 driver_died() { grep -rqs -e "DeviceUnreachableException" -e "Device became unreachable" -e "IOSDriverTimeoutException" -e "iOS driver not ready in time" "$OUT/$F" "$OUT/$F.console"; }
-# The picture of the phone taken at the failure (stood) has nothing on it but a plain colour.
-drew_nothing() { python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import check_shots as c; sys.exit(0 if c.ink(sys.argv[2]) < c.FLOOR else 1)' "$HERE" "$OUT/$F-at-failure.png" 2>/dev/null; }
+# The picture of the phone taken at the failure (stood) was read and shows more than a plain colour.
+content() { python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import check_shots as c; sys.exit(0 if c.ink(sys.argv[2]) >= c.FLOOR else 1)' "$HERE" "$OUT/$F-at-failure.png" 2>/dev/null; }
 yn() { if "$@" >/dev/null; then echo yes; else echo no; fi; }
 # What the app and the phone were doing when a flow failed, kept before any retry (43gv). From Cratebox.
 stood() {
@@ -213,7 +213,7 @@ for F in $FLOWS; do
     # Whose fault: retry_rule.py says "again" (this flow once more), "rerun" (the whole run, from a wiped phone) or "fail".
     VERDICT="$(python3 "$HERE/retry_rule.py" try=$TRY earlier_failure=$FAILED crashed=$(yn crashed) booted=$(yn booted) \
       driver_died=$(yn driver_died) never_started=$(yn driver_never_started) \
-      blank=$(yn python3 "$HERE/blank_view.py" "$OUT/$F") drew_nothing=$(yn drew_nothing) untouched=$(yn python3 "$HERE/nothing_done.py" "$OUT/$F"))"
+      blank=$(yn python3 "$HERE/blank_view.py" "$OUT/$F") content=$(yn content) untouched=$(yn python3 "$HERE/nothing_done.py" "$OUT/$F"))"
     echo "Verdict on $F: $VERDICT"
     if [ "$VERDICT" = again ]; then
       echo "ROBOT DRIVER DIED before $F had done anything (the phone is still up): running $F once more; first try kept in $F-driver-died"

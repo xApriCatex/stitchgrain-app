@@ -191,6 +191,25 @@ test('43bu: a refund waiting in a keychain that could not be read at launch lock
   expect(b.isPro()).toBe(false);
 });
 
+test('43bu: a refund Apple told us about stands when saving it failed and the phone then goes offline', async () => {
+  mockIap.getAvailablePurchases.mockImplementation(async () => owned);
+  const a = load();
+  await a.startPro(); await settle(); // both copies say Pro
+  mockKeychain.refuseReads = true; mockKeychain.refuseWrites = true; mockFileRefuse.on = true;
+  mockIap.getAvailablePurchases.mockImplementation(async () => []);
+  const b = load();
+  await b.startPro(); await settle();
+  await b.refresh(); await settle();
+  expect(b.isPro()).toBe(false);
+  mockIap.initConnection.mockImplementation(async () => false);
+  mockIap.getAvailablePurchases.mockImplementation(async () => { throw new Error('offline'); });
+  await b.refresh(); await settle();
+  expect(b.isPro()).toBe(false);
+  mockKeychain.refuseReads = false;
+  await b.refresh(); await settle();
+  expect(b.isPro()).toBe(false);
+}, 20_000);
+
 test('43bu: what Apple says now beats an old "no" found later in the keychain, whatever its date', async () => {
   mockKeychain.refuseReads = true;
   mockKeychain.value = '0 99999999999999';
@@ -252,6 +271,21 @@ describe('43fc, 43fd: App Store calls that never answer, or answer late', () => 
     (mockIap.purchaseErrorListener.mock.calls as unknown as [(e: Error) => void][]).at(-1)![0](late);
     fail(late); await wait(100);
     (mockIap.purchaseErrorListener.mock.calls as unknown as [(e: Error) => void][]).at(-1)![0](late);
+    expect(p._state()).toMatchObject({ busy: true, error: null });
+  });
+
+  test('the late failure of a purchase given up on does not free the buttons of a Restore', async () => {
+    const p = load();
+    void p.startPro(); await wait(3000);
+    let fail!: (e: Error) => void;
+    mockIap.requestPurchase.mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
+    void p.buy(); await wait(3000 + p.BUY_MS);
+    mockIap.restorePurchases.mockImplementation(() => new Promise(() => {}));
+    void p.restore(); await wait(1000);
+    expect(p._state().busy).toBe(true);
+    const late = Object.assign(new Error('late'), { code: 'network' });
+    (mockIap.purchaseErrorListener.mock.calls as unknown as [(e: Error) => void][]).at(-1)![0](late);
+    fail(late); await wait(100);
     expect(p._state()).toMatchObject({ busy: true, error: null });
   });
 

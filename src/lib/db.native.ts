@@ -57,12 +57,12 @@ export function loadAll(): Data {
   const from = new Map<string, (typeof stuck)[number]>();
   for (const r of d.getAllSync<{ kind: string; id: string; json: string }>("SELECT kind, id, json FROM item WHERE kind NOT LIKE 'bad:%'")) {
     const list = Object.hasOwn(LIST, r.kind) ? LIST[r.kind as Kind] : null;
-    try { if (!list) throw new Error('unknown kind'); raw[list][r.id] = JSON.parse(r.json); from.set(`${list}:${r.id}`, r); } catch { damaged.push(r); }
+    try { if (!list) throw new Error('unknown kind'); from.set(`${list}:${r.id}`, r); raw[list][r.id] = JSON.parse(r.json); } catch { damaged.push(r); }
   }
   // Checked together: progress only makes sense beside its pattern.
   const { data, bad } = checkData(raw);
   const gone: string[] = []; // patterns whose progress row is not there at all
-  for (const b of bad) { const r = from.get(`${b.list}:${b.id}`); if (r) damaged.push(r); else gone.push(b.id); }
+  for (const b of bad) { const r = from.get(`${b.list}:${b.id}`); if (!r) gone.push(b.id); else if (!damaged.includes(r)) damaged.push(r); }
   problem = damaged.length + gone.length;
   // Said once: an empty row is written, so the next start finds one.
   try { if (gone.length) tx(() => gone.forEach((id) => put('done', id, data.done[id]))); } catch (e) { console.warn('empty progress', e); }
