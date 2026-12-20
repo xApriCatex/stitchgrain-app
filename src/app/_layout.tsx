@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Notices } from '@/components/notices';
 import { startPro } from '@/lib/pro';
 import { sweepShares } from '@/lib/share';
-import { sweepPhotos } from '@/lib/temp';
+import { sweepTemp } from '@/lib/temp';
 import { F, useC } from '@/theme';
 
 // A screen that throws while drawing shows "couldn't show this screen" with Try again, never a blank app (43dc).
@@ -21,7 +21,7 @@ export default function RootLayout() {
   useEffect(() => {
     void startPro();
     sweepShares();
-    sweepPhotos();
+    sweepTemp();
   }, []);
   const base = c.scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = { ...base, colors: { ...base.colors, background: c.bg, card: c.bg, text: c.text, border: c.line, primary: c.accent } };

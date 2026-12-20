@@ -1,4 +1,5 @@
-# Settings, the privacy page and the backup's share sheet. Nothing is bought.
+# Settings, the privacy page and the backup's share sheet. Nothing is bought. It ends with the sheet open: run.sh then reads
+# the backup file itself, which the app deletes once the sheet closes.
 appId: app.stitchgrain
 name: Settings and backup
 ---

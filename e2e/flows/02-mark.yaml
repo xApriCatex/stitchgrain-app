@@ -1,4 +1,4 @@
-# Marks stitches by touch: a tap, then a drawn line, and takes the tap back. The app opens on the list, as after any restart.
+# Marks stitches by touch: a tap and the same tap again (off), a drawn line taken back with Undo, then a line that stays. The app opens on the list, as after any restart.
 # run.sh then checks the marks in the database.
 appId: app.stitchgrain
 name: Stitches are marked by finger
@@ -25,6 +25,17 @@ name: Stitches are marked by finger
     end: 75%,45%
     duration: 900
 - waitForAnimationToEnd
+- assertNotVisible: "My pattern, 0 of .* stitches done"
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "My pattern, 0 of .* stitches done"
+    timeout: 10000
+- swipe:
+    start: 30%,25%
+    end: 70%,40%
+    duration: 900
+- waitForAnimationToEnd
+- assertNotVisible: "My pattern, 0 of .* stitches done"
 - takeScreenshot: 07-marked
 - assertVisible:
     text: "Undo"

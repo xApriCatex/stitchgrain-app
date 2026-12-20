@@ -28,7 +28,7 @@ name: Threads, a swap and printing's price
 - waitForAnimationToEnd
 - tapOn: "Find a thread by number or name"
 - inputText: "3843"
-- hideKeyboard
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "Use DMC 3843.*"
     timeout: 15000

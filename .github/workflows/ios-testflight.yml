@@ -40,6 +40,9 @@ jobs:
       - name: Install packages
         run: npm ci
 
+      - name: Types, lint and tests
+        run: npm run typecheck && npm run lint && npm test
+
       - name: Make the iPhone project
         run: |
           set -euo pipefail

@@ -33,9 +33,11 @@ export async function openPhoto(uri: string): Promise<Photo> {
   // Saved afresh: sideways photos come out upright, and every format comes out as one Skia can read.
   // Shrunk while it is read, so a 48-megapixel photo is never held in memory whole.
   const out = await (await ImageManipulator.manipulate(uri, { maxWidth: LONGEST, maxHeight: LONGEST }).renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
-  const img = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(out.uri));
-  if (!img) throw new Error('unreadable');
-  return { img, uri: out.uri };
+  try {
+    const img = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(out.uri));
+    if (!img) throw new Error('unreadable');
+    return { img, uri: out.uri };
+  } catch (e) { dropTemp(out.uri); throw e; }
 }
 
 export type Crop = { x: number; y: number; w: number; h: number };
@@ -77,9 +79,11 @@ export function stitchesIn(mask: SkImage, crop: Crop, p: Picture, wide: number):
 
 /** The main subject, found on the phone by Apple's own cut-out (iOS 17 and later); null when there is none to find. */
 export async function subjectOf(p: Photo): Promise<SkImage | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const b64 = await CutOut?.subject(p.uri);
+    // Apple's search has no time limit of its own. After ten seconds the chart is offered without it.
+    const b64 = await Promise.race([CutOut?.subject(p.uri), new Promise<null>((go) => { timer = setTimeout(() => go(null), 10000); })]);
     return b64 ? Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(b64)) : null;
   } catch (e) { console.warn('cut-out', e); return null; } // the chart simply keeps its background
-  finally { dropTemp(p.uri); } // the last reader of the app's own copy
+  finally { clearTimeout(timer); dropTemp(p.uri); } // the last reader of the app's own copy
 }

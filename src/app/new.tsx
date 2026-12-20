@@ -2,13 +2,13 @@
 import { Canvas, Group, Image, type SkImage } from '@shopify/react-native-skia';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { attempt } from '@/components/attempt';
 import { notify } from '@/components/confirm';
 import { Finished } from '@/components/finished';
-import { Body, Button, Chip, Chips, Field, H2, Muted, Screen, Segmented } from '@/components/ui';
+import { Body, Button, Chip, Chips, Field, H2, Muted, Pair, Screen, Segmented } from '@/components/ui';
 import { today } from '@/lib/dates';
 import { pack, type Pattern, size, tidyName } from '@/lib/model';
 import { type Crop, pickPhoto, pixels, stitchesIn, subjectOf } from '@/lib/photo';
@@ -21,6 +21,8 @@ import { useC } from '@/theme';
 type Frame = 'whole' | 'square' | 'tall' | 'wide';
 const FRAMES: [Frame, string][] = [['whole', 'Whole'], ['square', 'Square'], ['tall', 'Tall'], ['wide', 'Wide']];
 const SIZES: [string, string][] = [['80', 'Small'], ['120', 'Medium'], ['160', 'Large']];
+const BROKE = "The chart couldn't be made. Nothing was lost.";
+const MISSED = 'The main subject is hardly in this frame, so the background is still in the chart. Go back and frame the subject to leave the background bare.';
 const THREADS = [10, 20, 30, 40];
 
 /** Width over height of the frame. A very long photo is trimmed to one that still makes a sensible chart. */
@@ -69,6 +71,10 @@ export default function New() {
       .catch((e) => { console.warn('chart', e); if (turn.current === mine) setFailed(key); });
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the key names everything the chart depends on
 
+  // VoiceOver does not read a change on the page by itself (a live region is Android's).
+  const spoken = !key ? null : failed === key ? BROKE : made?.key === key ? (made.missed ? MISSED : 'The chart is ready.') : null;
+  useEffect(() => { if (spoken) AccessibilityInfo.announceForAccessibility(spoken); }, [spoken, key]);
+
   const choose = async () => {
     try {
       const next = await pickPhoto();
@@ -116,10 +122,10 @@ export default function New() {
           </View>
         </GestureDetector>
         <Segmented options={FRAMES} value={frame} onChange={setFrame} />
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={{ flex: 1 }}><Button label="Closer" kind="quiet" disabled={at.zoom >= 6} onPress={() => zoomTo(at.zoom * 1.25)} /></View>
-          <View style={{ flex: 1 }}><Button label="Further" kind="quiet" disabled={at.zoom <= 1} onPress={() => zoomTo(at.zoom * 0.8)} /></View>
-        </View>
+        <Pair>
+          <Button label="Closer" kind="quiet" disabled={at.zoom >= 6} onPress={() => zoomTo(at.zoom * 1.25)} />
+          <Button label="Further" kind="quiet" disabled={at.zoom <= 1} onPress={() => zoomTo(at.zoom * 0.8)} />
+        </Pair>
         <Button label="Make the chart" big onPress={() => setStep('chart')} />
         <Button label="Choose another photo" kind="quiet" onPress={() => { void choose(); }} />
       </Screen>
@@ -139,7 +145,7 @@ export default function New() {
       ) : null}
       {broke ? (
         <>
-          <Body accessibilityLiveRegion="polite">The chart couldn&apos;t be made. Nothing was lost.</Body>
+          <Body accessibilityLiveRegion="polite">{BROKE}</Body>
           <Button label="Try again" onPress={() => setAgain((n) => n + 1)} />
         </>
       ) : !ready ? (
@@ -149,7 +155,7 @@ export default function New() {
       ) : (
         <Body style={{ textAlign: 'center' }}>{`${pattern!.w} by ${pattern!.h} stitches, ${pattern!.threads.length} threads. About ${s!.wide.toFixed(1)} by ${s!.high.toFixed(1)} inches on 14-count fabric.`}</Body>
       )}
-      {ready && made!.missed ? <Body accessibilityLiveRegion="polite">The main subject is hardly in this frame, so the background is still in the chart. Go back and frame the subject to leave the background bare.</Body> : null}
+      {ready && made!.missed ? <Body accessibilityLiveRegion="polite">{MISSED}</Body> : null}
       {hint ? <Muted>{hint}</Muted> : null}
       {mask ? (
         <>

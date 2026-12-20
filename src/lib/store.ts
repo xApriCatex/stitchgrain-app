@@ -113,8 +113,13 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
   commit({ settings: { ...data.settings, [key]: value } });
 }
 
+let eras = 0;
+/** Goes up when a restore replaces everything, so a screen still open on the old patterns starts afresh. */
+export const era = () => eras;
+
 /** Restoring a backup: everything replaced in one step. Patterns past the free one are kept and stay usable. */
 export function replaceAll(next: Data) {
   store(() => db.replaceAll(next));
+  eras++;
   commit(next);
 }

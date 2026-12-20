@@ -30,6 +30,18 @@ def ink(path):
     return far / len(px)
 
 
+# These must show a chart, not only the words round it: its part of the screen holds many different colours.
+CHARTS = {'04-chart': 6, '05-pattern': 6, '07-marked': 6}
+
+
+def colours(path):
+    im = Image.open(path).convert('RGB')
+    w, h = im.size
+    part = im.crop((int(w * .2), int(h * .22), int(w * .8), int(h * .42))).resize((120, 90), Image.NEAREST)
+    n = Counter((r // 24, g // 24, b // 24) for r, g, b in part.getdata())
+    return sum(1 for v in n.values() if v >= 10)
+
+
 def main():
     folder = Path(sys.argv[1])
     found = {p.stem: p for p in folder.rglob('*.png') if 'driver-died' not in str(p)}  # a robot-driver retry's first try is not this run's screen
@@ -44,6 +56,14 @@ def main():
         print(f'{name:26} {share:.3f} {verdict}')
         if share < FLOOR:
             bad.append(f'{name}: ink {share:.3f}, needs {FLOOR:.2f} (blank screen?)')
+    for name, least in CHARTS.items():
+        if name not in EXPECTED:
+            bad.append(f'{name}: no flow takes it')
+        elif name in found:
+            n = colours(found[name])
+            print(f'{name:26} {n} colours in the chart')
+            if n < least:
+                bad.append(f'{name}: {n} colours where the chart should be, needs {least}')
     if bad:
         print('FAILED: ' + '; '.join(bad))
         sys.exit(1)

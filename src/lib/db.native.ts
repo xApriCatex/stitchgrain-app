@@ -16,6 +16,7 @@ function open(): SQLite.SQLiteDatabase {
   const dir = support();
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   const d = SQLite.openDatabaseSync('stitchgrain.db', undefined, dirUri(dir));
+  d.execSync('PRAGMA secure_delete = ON'); // what is deleted is overwritten in the file, not only unlisted
   const v = d.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
   for (let i = v; i < MIGRATIONS.length; i++) {
     d.withTransactionSync(() => {

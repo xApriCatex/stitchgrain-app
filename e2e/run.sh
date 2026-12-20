@@ -110,12 +110,17 @@ check_rows() {
   local GOT=""
   for _ in $(seq 1 10); do
     GOT="$(sql "$3")"
-    if [ "$GOT" = "$2" ]; then echo "Database: $1 (ok: $GOT)"; return 0; fi
+    if [ "$GOT" = "$2" ]; then echo "Database: $1 (ok: $(echo "$GOT" | head -c 60))"; return 0; fi
     sleep 2
   done
-  echo "FAILED: the app's database $1: got '${GOT:-no database file}', needed '$2'."
+  echo "FAILED: the app's database $1: got '$(echo "${GOT:-no database file}" | head -c 300)', needed '$(echo "$2" | head -c 300)'."
   return 1
 }
+
+CELLS_SQL="select id, json_extract(json,'$.cells') from item where kind = 'pattern'"
+DONE_SQL="select id, json from item where kind = 'done'"
+PATTERN_SQL="select id, json from item where kind = 'pattern'"
+CELLS="none yet"; DONE="none yet"; PATTERN="none yet"  # what the app stored after one flow, compared after the next
 
 # Maestro's helper on the phone never answering at all (its log ends still polling "XCUITest driver status check",
 # no step ever ran) is the Mac's fault too (run 46149869567). Only the log's last lines count: every passing run
@@ -211,13 +216,23 @@ for F in $FLOWS; do
   # What the app really stored after each flow: the screen saying it is not proof that it was saved.
   case "$F" in
     01-*)
-      check_rows "holds one whole pattern with no marks" "1|1|1|1;" "select count(*), json_extract(json,'$.w') = 120, length(json_extract(json,'$.cells')) = json_extract(json,'$.w') * json_extract(json,'$.h'), json_array_length(json,'$.threads') between 5 and 20 from item where kind = 'pattern'" || { FAILED=1; break; } ;;
+      check_rows "holds one whole pattern with no marks" "1|1|1|1;" "select count(*), json_extract(json,'$.w') = 120, length(json_extract(json,'$.cells')) = json_extract(json,'$.w') * json_extract(json,'$.h'), json_array_length(json,'$.threads') between 5 and 20 from item where kind = 'pattern'" || { FAILED=1; break; }
+      check_rows "has an empty progress row of the right length" "1|1;" "select length(replace(trim(d.json,'\"'),'0','')) = 0, length(trim(d.json,'\"')) = (length(json_extract(p.json,'$.cells')) + 3) / 4 from item d join item p on p.id = d.id and p.kind = 'pattern' where d.kind = 'done'" || { FAILED=1; break; }
+      CELLS="$(sql "$CELLS_SQL")" ;;
     02-*)
-      check_rows "holds the stitches marked by finger" "1;" "select length(replace(trim(json,'\"'),'0','')) > 2 from item where kind = 'done'" || FAILED=1 ;;
+      check_rows "holds the stitches marked by finger" "1;" "select length(replace(trim(json,'\"'),'0','')) > 2 from item where kind = 'done'" || FAILED=1
+      check_rows "still holds the same chart" "$CELLS" "$CELLS_SQL" || FAILED=1
+      DONE="$(sql "$DONE_SQL")" ;;
     03-*)
-      check_rows "has the swapped thread, and the marks untouched" "1|1;" "select (select json like '%\"3843\"%' from item where kind = 'pattern'), (select length(replace(trim(json,'\"'),'0','')) > 2 from item where kind = 'done')" || FAILED=1 ;;
+      check_rows "has the swapped thread, and the marks untouched" "1|1;" "select (select json like '%\"3843\"%' from item where kind = 'pattern'), (select length(replace(trim(json,'\"'),'0','')) > 2 from item where kind = 'done')" || FAILED=1
+      check_rows "keeps every mark where it was" "$DONE" "$DONE_SQL" || FAILED=1
+      check_rows "keeps every stitch where it was" "$CELLS" "$CELLS_SQL" || FAILED=1
+      PATTERN="$(sql "$PATTERN_SQL")" ;;
     04-*)
-      check_rows "unchanged after looking round" "1|1;" "select (select count(*) from item where kind = 'pattern'), (select count(*) from item where kind = 'done')" || FAILED=1 ;;
+      check_rows "unchanged after looking round" "1|1;" "select (select count(*) from item where kind = 'pattern'), (select count(*) from item where kind = 'done')" || FAILED=1
+      check_rows "has the same pattern to the letter" "$PATTERN" "$PATTERN_SQL" || FAILED=1
+      check_rows "has the same marks" "$DONE" "$DONE_SQL" || FAILED=1
+      python3 "$HERE/check_backup.py" "$(container)/Library/Caches/shares" "$(db)" || FAILED=1 ;;
   esac
 done
 

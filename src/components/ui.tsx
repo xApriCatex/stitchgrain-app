@@ -171,6 +171,12 @@ export function Field(p: TextInputProps) {
   return <TextInput placeholderTextColor={c.faint} keyboardAppearance={c.scheme} {...p} style={[st.field, p.multiline && { minHeight: 88, textAlignVertical: 'top' }, p.style]} />;
 }
 
+/** Two buttons side by side, or one above the other at large text. */
+export function Pair({ children }: { children: [ReactNode, ReactNode] }) {
+  const big = useBigText();
+  return <View style={{ flexDirection: big ? 'column' : 'row', gap: 10 }}>{children.map((b, i) => <View key={i} style={big ? null : { flex: 1 }}>{b}</View>)}</View>;
+}
+
 export function Group({ children }: { children: ReactNode }) {
   const st = useSt();
   return <View style={st.group}>{children}</View>;

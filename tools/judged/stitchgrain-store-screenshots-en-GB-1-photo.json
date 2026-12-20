@@ -1,0 +1,23 @@
+{
+ "sha256": "f8de592a5bbfdfd496fb8b399005915307323e174c53c03f008843c8a8d894d3",
+ "answer": {
+  "item": "9e6432",
+  "verdict": "faulty",
+  "first_noticed": "white headline over framed cat photo",
+  "faults": [
+   {
+    "type": "other",
+    "box": [
+     0.06,
+     0.475,
+     0.94,
+     0.55
+    ],
+    "what": "large empty band in phone header under 'Marmalade', looks like missing content",
+    "confidence": 40
+   }
+  ]
+ },
+ "zooms": 8,
+ "run": "C:\\Users\\Milad\\Desktop\\Projects\\Tools\\Multi-app cooperation\\claude2\\runs\\20261220-011658-vision-A-e03da2d31f574753b8f42f00e52ed0c9.md"
+}

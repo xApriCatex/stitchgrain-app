@@ -9,10 +9,11 @@ export const ASK_AT = [100, 2000];
 /** True when going from `before` to `after` stitches marked crosses one of the milestones. */
 export const crossesMilestone = (before: number, after: number) => ASK_AT.some(n => before < n && after >= n);
 
-export async function maybeAskForRating(before: number, after: number): Promise<void> {
-  if (!crossesMilestone(before, after)) return;
+export async function maybeAskForRating(before: number, after: () => number): Promise<void> {
+  if (!crossesMilestone(before, after())) return;
   try {
     if (!(await StoreReview.isAvailableAsync())) return;
+    if (!crossesMilestone(before, after())) return; // taken back while we asked
     if (AppState.currentState !== 'active') return; // the person left while we asked; never prompt in the background
     await StoreReview.requestReview();
   } catch {

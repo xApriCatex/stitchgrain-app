@@ -11,13 +11,13 @@ export default function Privacy() {
       <Body>Your patterns, the stitches you have marked and your settings are saved in Stitchgrain&apos;s own storage on this phone. If your phone makes its own backup (for example iCloud Backup), that backup includes them, under your Apple account&apos;s privacy terms.</Body>
 
       <H2>Your photos</H2>
-      <Body>A photo you choose is turned into a chart on this phone; it is never uploaded. Stitchgrain works from a small copy while you set the pattern up and does not keep the photo. What it saves is the finished chart.</Body>
+      <Body>A photo you choose is turned into a chart on this phone; it is never uploaded. Stitchgrain works from a small temporary copy, deletes it once it has been read, and does not keep the photo. What it saves is the finished chart.</Body>
 
       <H2>When anything leaves the phone</H2>
-      <Body>A pattern leaves only when you choose it: a chart you share or print, and a backup file you save. The one thing the app does by itself is ask Apple&apos;s store about your purchase, described below; nothing about your patterns goes with that. Shared files go wherever you pick in the share sheet. Stitchgrain makes a temporary copy for the share sheet and deletes it when sharing ends, or at the next start if the app was closed first. A backup holds each pattern with its name, date, chart, threads and fabric, the stitches you have marked, whether you have seen the welcome page, and when the backup was saved.</Body>
+      <Body>A pattern leaves only when you choose it: a chart you share or print, and a backup file you save. The one thing the app does by itself is ask Apple&apos;s store about your purchase, described below; nothing about your patterns goes with that. Shared files go wherever you pick in the share sheet. Stitchgrain makes a temporary copy for the share sheet and deletes it when sharing ends. Any temporary copy left because the app was closed first is deleted at the next start. A backup holds each pattern with its name, date, chart, threads and fabric, the stitches you have marked, whether you have seen the welcome page, and when the backup was saved.</Body>
 
       <H2>Buying Pro</H2>
-      <Body>Stitchgrain Pro is bought through Apple. Apple handles the payment; Stitchgrain only learns whether this Apple account owns Pro, and remembers that in the phone&apos;s keychain and in a small file in its own storage, so Pro works offline. To check, the app asks Apple&apos;s store whether this account owns Pro, and for its price, when it starts, when you come back to it and when you open the Stitchgrain Pro page.</Body>
+      <Body>Stitchgrain Pro is bought through Apple. Apple handles the payment; Stitchgrain only learns whether this Apple account owns Pro, and remembers that in the phone&apos;s keychain and in a small file in its own storage, so Pro works offline. To check, the app asks Apple&apos;s store whether this account owns Pro, and for its price, when it starts and when you come back to it. Opening the Stitchgrain Pro page asks for the price again.</Body>
 
       <H2>Ratings</H2>
       <Body>Now and then, after you have marked some stitches, Stitchgrain may ask Apple to show its standard rating prompt. Apple handles any rating you give; Stitchgrain learns nothing about it.</Body>

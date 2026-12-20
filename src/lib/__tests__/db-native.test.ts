@@ -69,4 +69,5 @@ test('deleting a pattern leaves nothing of it; a delete or restore that fails ha
   expect(launch().loadAll()).toEqual(next);
   a.batch(() => { a.remove('pattern', 'pattern3'); a.remove('done', 'pattern3'); });
   expect(mockDb.prepare("SELECT count(*) AS n FROM item WHERE id = 'pattern3'").get().n).toBe(0);
+  expect(mockDb.prepare('PRAGMA secure_delete').get().secure_delete).toBe(1);
 });
