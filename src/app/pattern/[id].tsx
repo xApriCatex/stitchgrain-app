@@ -6,18 +6,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { attempt } from '@/components/attempt';
 import { ChartView } from '@/components/chart-view';
+import { Gone } from '@/components/gone';
 import { Swatch } from '@/components/swatch';
-import { Body, Button, Muted, Pair, Screen, Segmented } from '@/components/ui';
+import { Button, Muted, Pair, Segmented } from '@/components/ui';
 import { isDone, type Pattern, tally, THREAD } from '@/lib/model';
 import { maybeAskForRating } from '@/lib/rate';
-import { era, getData, GONE, markStitches, useData } from '@/lib/store';
+import { era, getData, markStitches, useData } from '@/lib/store';
 import { F, NUM, S, themed } from '@/theme';
 
 export default function PatternScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const d = useData();
   const p = typeof id === 'string' && Object.hasOwn(d.patterns, id) ? d.patterns[id] : null;
-  if (!p) return <Screen edges={['left', 'right', 'bottom']}><Body>{GONE}</Body><Button label="Your patterns" onPress={() => router.dismissTo('/')} /></Screen>;
+  if (!p) return <Gone />;
   return <Chart key={`${p.id}:${era()}`} p={p} done={d.done[p.id]} />;
 }
 

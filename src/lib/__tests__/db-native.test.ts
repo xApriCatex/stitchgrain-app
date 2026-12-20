@@ -71,3 +71,18 @@ test('deleting a pattern leaves nothing of it; a delete or restore that fails ha
   expect(mockDb.prepare("SELECT count(*) AS n FROM item WHERE id = 'pattern3'").get().n).toBe(0);
   expect(mockDb.prepare('PRAGMA secure_delete').get().secure_delete).toBe(1);
 });
+
+test('43eg: a second damaged copy never replaces the first, and both go when the pattern is deleted', () => {
+  mockDb.exec('DELETE FROM item');
+  for (const torn of ['{first', '{second']) {
+    const a = launch(); a.loadAll(); save(a, 'pattern1');
+    mockDb.exec(`UPDATE item SET json = '${torn}' WHERE kind = 'pattern'`);
+    launch().loadAll();
+  }
+  const kept = mockDb.prepare("SELECT json FROM item WHERE kind = 'bad:pattern' ORDER BY json").all().map((r: { json: string }) => r.json);
+  expect(kept).toEqual(['{first', '{second']);
+  const b = launch(); b.loadAll();
+  expect(b.setAside()).toBe(2); // one pattern and its progress, however many copies
+  b.remove('pattern', 'pattern1'); b.remove('done', 'pattern1');
+  expect(mockDb.prepare('SELECT count(*) AS n FROM item').get().n).toBe(0);
+});

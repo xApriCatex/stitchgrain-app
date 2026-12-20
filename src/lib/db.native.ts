@@ -64,25 +64,29 @@ export function loadAll(): Data {
   for (const b of bad) damaged.push(from.get(`${b.list}:${b.id}`)!);
   problem = damaged.length;
   stuck = [];
+  // Each damaged copy gets a name of its own, so a second one never replaces the first (43eg).
   // Set aside once, still in the file: the notice is shown this time and not at every launch after it (43ec).
   if (damaged.length) {
-    try { tx(() => damaged.forEach(r => d.runSync('UPDATE OR REPLACE item SET kind = ? WHERE kind = ? AND id = ?', `bad:${r.kind}`, r.kind, r.id))); }
+    try { tx(() => damaged.forEach(r => d.runSync("UPDATE item SET kind = ?, id = id || '~' || hex(randomblob(6)) WHERE kind = ? AND id = ?", `bad:${r.kind}`, r.kind, r.id))); }
     catch (e) { console.warn('setting damaged rows aside', e); stuck = damaged; }
   }
   return data;
 }
 
+/** The item a set-aside row was: its id before the "~". */
+const WAS = "substr(b.id, 1, instr(b.id || '~', '~') - 1)";
+
 /** Damaged rows still set aside, less any saved again since: what a backup would leave out, at any start. */
 export const setAside = () => stuck.filter(r => open().getFirstSync<{ json: string }>('SELECT json FROM item WHERE kind = ? AND id = ?', r.kind, r.id)?.json === r.json).length
-  + (open().getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM item b WHERE b.kind LIKE 'bad:%'
-  AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = b.id)`)?.n ?? 0);
+  + (open().getFirstSync<{ n: number }>(`SELECT count(DISTINCT b.kind || ' ' || ${WAS}) AS n FROM item b WHERE b.kind LIKE 'bad:%'
+  AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = ${WAS})`)?.n ?? 0);
 
 export function put(kind: Kind, id: string, value: unknown) {
   open().runSync('INSERT OR REPLACE INTO item (kind, id, json) VALUES (?, ?, ?)', kind, id, JSON.stringify(value));
 }
 
 export function remove(kind: Kind, id: string) {
-  open().runSync('DELETE FROM item WHERE (kind = ? OR kind = ?) AND id = ?', kind, `bad:${kind}`, id);
+  open().runSync(`DELETE FROM item AS b WHERE (b.kind = ? AND b.id = ?) OR (b.kind = ? AND ${WAS} = ?)`, kind, id, `bad:${kind}`, id);
 }
 
 /** Replaces everything in one step (restoring a backup, or deleting everything). */

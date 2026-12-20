@@ -10,12 +10,13 @@ export const SAVE_FAILED = "Couldn't save: there may be no room left on this pho
 export const READ_FAILED = "Stitchgrain couldn't open your patterns, so it isn't saving anything in case that overwrites them. Close Stitchgrain fully and open it again.";
 export const READ_BACK = 'Your patterns are back. Nothing was changed; please do that again.';
 
+export const CANT_OPEN = 'Nothing is being saved over them. Try again, or close Stitchgrain fully and open it again.';
+
 let readFailed = false;
-let justRecovered = false;
 
 function store<T>(step: () => T): T {
-  if (readFailed && !retryRead()) throw new Error(READ_FAILED);
-  if (justRecovered) { justRecovered = false; throw new Error(READ_BACK); }
+  // This change was made on the empty stand-in, so it is refused even when the patterns come back now.
+  if (readFailed) throw new Error(retryRead() ? READ_BACK : READ_FAILED);
   try { return step(); } catch (e) { console.warn('storage', e); throw new Error(SAVE_FAILED); }
 }
 
@@ -28,7 +29,7 @@ const listeners = new Set<() => void>();
 export function retryRead(): boolean {
   if (!readFailed) return true;
   try { data = db.loadAll(); } catch { return false; }
-  readFailed = false; justRecovered = true;
+  readFailed = false;
   setNotice({ readFailed: false, problem: db.loadProblem() });
   listeners.forEach(l => l());
   return true;
@@ -55,7 +56,7 @@ let notice: Notice = { flash: null, problem: readFailed ? 0 : db.loadProblem(), 
 function setNotice(n: Partial<Notice>) { notice = { ...notice, ...n }; }
 export const useNotices = (): Notice => useSyncExternalStore(subscribe, () => notice, () => notice);
 export function dismissProblem() { setNotice({ problem: 0 }); commit({}); }
-export function setFlash(text: string) { setNotice({ flash: { text, at: Date.now() } }); commit({}); }
+export function setFlash(text: string) { setNotice({ flash: { text, at: performance.now() } }); commit({}); }
 
 /** How many saved items a backup would leave out because they couldn't be read, now or at an earlier start. */
 export const leftOut = () => db.setAside();
@@ -121,5 +122,6 @@ export const era = () => eras;
 export function replaceAll(next: Data) {
   store(() => db.replaceAll(next));
   eras++;
+  setNotice({ problem: 0 }); // what could not be read has been replaced
   commit(next);
 }

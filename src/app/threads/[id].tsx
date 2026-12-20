@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
 import { confirm, notify } from '@/components/confirm';
+import { Gone } from '@/components/gone';
 import { Swatch } from '@/components/swatch';
 import { Body, Button, Chip, Chips, Field, Group, H2, Muted, Screen } from '@/components/ui';
 import { apart, toLab } from '@/lib/chart';
@@ -12,15 +13,15 @@ import { DMC } from '@/lib/dmc';
 import { COUNTS, type Pattern, size, skeins, tally, THREAD } from '@/lib/model';
 import { sharePdf } from '@/lib/print';
 import { usePro } from '@/lib/pro';
-import { GONE, removePattern, rename, setCount, setFlash, swapThread, useData } from '@/lib/store';
+import { era, getData, removePattern, rename, setCount, setFlash, swapThread, useData } from '@/lib/store';
 import { F, NUM, S, themed, useC } from '@/theme';
 
 export default function Threads() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const d = useData();
   const p = typeof id === 'string' && Object.hasOwn(d.patterns, id) ? d.patterns[id] : null;
-  if (!p) return <Screen edges={['left', 'right', 'bottom']}><Body>{GONE}</Body><Button label="Your patterns" onPress={() => router.dismissTo('/')} /></Screen>;
-  return <List key={p.id} p={p} done={d.done[p.id]} />;
+  if (!p) return <Gone />;
+  return <List key={`${p.id}:${era()}`} p={p} done={d.done[p.id]} />;
 }
 
 const LABS = toLab(DMC.flatMap((t) => [1, 3, 5].map((i) => parseInt(t.hex.slice(i, i + 2), 16))));
@@ -42,7 +43,9 @@ function List({ p, done }: { p: Pattern; done: string }) {
   const print = async () => {
     if (!pro) { router.push('/pro'); return; }
     setBusy(true);
-    try { await sharePdf(p); } catch (e) { notify("Couldn't make the PDF", (e as Error).message); }
+    // The chart on paper must be the chart in the app: one changed or deleted meanwhile is not handed over. The button works
+    // again as soon as the share sheet is up, so a sheet that never answers cannot lock it.
+    try { await sharePdf(p, () => getData().patterns[p.id] === p, () => setBusy(false)); } catch (e) { notify("Couldn't make the PDF", (e as Error).message); }
     setBusy(false);
   };
   const remove = async () => {

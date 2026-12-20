@@ -142,6 +142,9 @@ async function recall(): Promise<string | null | undefined> {
   const raw = await readSecret(CACHE_KEY);
   const fromKey = decode(raw);
   if (fromFile) fileHas = Math.max(fileHas, fromFile.rev);
+  // 43bu/43gm: a keychain that could not be read may hold a newer answer than the file. It is never written over, and a
+  // "no" in the file stays unknown until the keychain is read or Apple answers. A "yes" works meanwhile.
+  if (raw === undefined && fromFile) { lastRev = Math.max(lastRev, fromFile.rev); return fromFile.v === '1' ? '1' : undefined; }
   if (fromKey) keyHas = Math.max(keyHas, fromKey.rev);
   const best = [fromFile, fromKey].filter((d): d is Decision => !!d).sort((a, b) => b.rev - a.rev)[0];
   if (best) {
@@ -293,7 +296,7 @@ function listen(kit: typeof IAP): boolean {
   listening = true;
   // Rule 40z: a purchase approved, refunded or restored elsewhere shows when the app comes back to the front.
   AppState.addEventListener('change', s => {
-    if (s === 'active') { void refresh(); void loadPrice(); restoreBackOnScreen(); } // the price too: Apple's can change while the app sleeps
+    if (s === 'active') { void refresh(); void loadPrice(); restoreBackOnScreen(); buyBackOnScreen(); } // the price too: Apple's can change while the app sleeps
   });
   return true;
 }
@@ -351,7 +354,7 @@ export async function loadPrice() {
     if (ask !== priceAsk) return;
     if (found === 'late') return failed();
     const p = ((found ?? []) as { id: string; displayPrice: string }[]).find(f => f.id === SKU);
-    set(p ? { price: p.displayPrice, product: 'ready' } : { price: null, product: 'failed' });
+    set(p ? { price: p.displayPrice, product: 'ready', error: state.error === NO_STORE ? null : state.error } : { price: null, product: 'failed' });
   } catch {
     failed();
   }
@@ -361,6 +364,7 @@ export async function buy() {
   if (state.busy || state.status === 'waiting' || isPro()) return;
   if (!state.price) return loadPrice(); // never a purchase whose price wasn't shown
   set({ busy: true, error: null });
+  armBuyTimer();
   if (!(await connect()) || !iap) {
     set({ busy: false, error: iap && !nativeBroken ? NO_STORE : STORE_MISSING });
     return;
@@ -377,6 +381,25 @@ export async function buy() {
   }
 }
 
+// Apple's purchase sheet has no time limit (the person is reading it). But a purchase still unanswered this long with the
+// app on screen, counted from the tap or from the app coming back to the front after the sheet, is stuck: the buttons work
+// again and Apple is asked what is owned. A purchase that lands later still counts: the listener takes it (43fc, 43hk).
+export const BUY_MS = 60_000;
+let buyTimer: ReturnType<typeof setTimeout> | null = null;
+function armBuyTimer() {
+  if (buyTimer) clearTimeout(buyTimer);
+  buyTimer = setTimeout(() => {
+    buyTimer = null;
+    if (!state.busy || restoring || AppState.currentState !== 'active') return; // off screen: the next return starts it again
+    set({ busy: false });
+    void refresh();
+  }, BUY_MS);
+  (buyTimer as { unref?: () => void }).unref?.();
+}
+function buyBackOnScreen() {
+  if (state.busy && !restoring) armBuyTimer();
+}
+
 /** Restore: asks Apple to sync this account's purchases, then checks again. */
 let restoring: Promise<RestoreResult> | null = null;
 // Apple's sign-in sheet inside a Restore has no time limit (the person is answering it). But a Restore still running
@@ -390,7 +413,7 @@ let restoreTimer: ReturnType<typeof setTimeout> | null = null;
 let dropRestore: (() => void) | null = null;
 function armRestoreTimer() {
   if (restoreTimer) clearTimeout(restoreTimer);
-  restoreClock = Date.now();
+  restoreClock = performance.now(); // never set back, unlike the phone's own clock (43cm, 43ee)
   restoreTimer = setTimeout(giveUpStuckRestore, RESTORE_MS);
   (restoreTimer as { unref?: () => void }).unref?.();
 }
@@ -400,7 +423,7 @@ function restoreBackOnScreen() {
 function giveUpStuckRestore() {
   restoreTimer = null;
   // Off screen (Apple's sheet is up, or the app is in the background): the next return to the front starts the clock again.
-  if (!restoring || AppState.currentState !== 'active' || Date.now() - restoreClock < RESTORE_MS) return;
+  if (!restoring || AppState.currentState !== 'active' || performance.now() - restoreClock < RESTORE_MS - 100) return;
   restoreRun++;
   restoring = null;
   dropRestore?.();

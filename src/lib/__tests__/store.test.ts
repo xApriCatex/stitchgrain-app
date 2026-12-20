@@ -118,3 +118,31 @@ test('names and skeins', () => {
   expect(skeins(1781, 14)).toBe(2);
   expect(skeins(5000, 11)).toBeGreaterThan(skeins(5000, 18));
 });
+
+test('43ch: patterns read again by "Try again" do not cost the next change', () => {
+  fresh().store.addPattern(make('pattern1'));
+  const good = [...box];
+  const realGet = localStorage.getItem;
+  localStorage.getItem = () => { throw new Error('storage asleep'); };
+  const { store } = fresh();
+  expect(store.unreadable()).toBe(true);
+  expect(() => store.setSetting('onboarded', true)).toThrow(store.READ_FAILED);
+  localStorage.getItem = realGet;
+  expect(store.retryRead()).toBe(true);
+  expect(store.unreadable()).toBe(false);
+  store.rename('pattern1', 'Back again'); // not refused
+  expect(store.getData().patterns.pattern1.name).toBe('Back again');
+  expect(good.length).toBeGreaterThan(0);
+});
+
+test('43ch: a change made on the empty stand-in is refused once, when the patterns come back with it', () => {
+  fresh().store.addPattern(make('pattern1'));
+  const realGet = localStorage.getItem;
+  localStorage.getItem = () => { throw new Error('storage asleep'); };
+  const { store } = fresh();
+  localStorage.getItem = realGet;
+  expect(() => store.setSetting('onboarded', true)).toThrow(store.READ_BACK);
+  store.setSetting('onboarded', true);
+  expect(store.getData().settings.onboarded).toBe(true);
+  expect(Object.keys(store.getData().patterns)).toEqual(['pattern1']);
+});

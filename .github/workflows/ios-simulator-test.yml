@@ -12,7 +12,7 @@ on:
 jobs:
   robot:
     runs-on: xcode-27
-    timeout-minutes: 60  # Spokeshelf's similar run took 38 min with a 7-minute wait Stitchgrain does not have; a hung run stops here
+    timeout-minutes: 100  # measured: 24 min for the four flows with the app already built (run 50569578207), about 15 more to build it; two whole tries and half again (43ft)
     env:
       CI: "1"
     steps:

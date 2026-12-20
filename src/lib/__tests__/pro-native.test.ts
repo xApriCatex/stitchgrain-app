@@ -160,3 +160,63 @@ test('an Ask to Buy wait outlives every check until it is approved, or Restore f
   await p.refresh(); await settle();
   expect(p.isPro()).toBe(true);
 });
+
+test('43bu: a keychain that cannot be read is never written over, and the copy on file still gives Pro', async () => {
+  mockIap.getAvailablePurchases.mockImplementation(async () => owned);
+  const a = load();
+  await a.startPro(); await settle();
+  const key = mockKeychain.value;
+  expect(key).toMatch(/^1 /);
+  mockIap.initConnection.mockImplementation(async () => false);
+  mockKeychain.refuseReads = true;
+  mockKeychain.value = '1 99999999999999'; // newer than the file: what must survive
+  const b = load();
+  await b.startPro(); await settle();
+  expect(b.isPro()).toBe(true);
+  expect(mockKeychain.value).toBe('1 99999999999999');
+});
+
+test('43ch: "the App Store cannot be reached" goes once a price arrives', async () => {
+  mockIap.initConnection.mockImplementation(async () => false);
+  const p = load();
+  await p.startPro();
+  await p.buy();
+  mockIap.initConnection.mockImplementation(async () => true);
+  await p.loadPrice();
+  expect(p._state()).toMatchObject({ price: '$4.99', product: 'ready', error: null });
+});
+
+describe('43fc, 43fd: App Store calls that never answer, or answer late', () => {
+  beforeEach(() => { jest.restoreAllMocks(); jest.spyOn(console, 'warn').mockImplementation(() => {}); jest.useFakeTimers(); });
+  afterEach(() => jest.useRealTimers());
+  const wait = (ms: number) => jest.advanceTimersByTimeAsync(ms);
+
+  test('a purchase that never answers frees the buttons, and still counts when it lands later', async () => {
+    const p = load();
+    void p.startPro(); await wait(3000);
+    mockIap.requestPurchase.mockImplementation(() => new Promise(() => {}));
+    void p.buy(); await wait(3000);
+    expect(p._state().busy).toBe(true);
+    await wait(p.BUY_MS);
+    expect(p._state().busy).toBe(false);
+    expect(p.isPro()).toBe(false);
+    void reported()(owned[0]); await wait(3000);
+    expect(p.isPro()).toBe(true);
+  });
+
+  test('a Restore that was given up on asks Apple nothing more when its late answer arrives', async () => {
+    const p = load();
+    void p.startPro(); await wait(3000);
+    let sync!: () => void;
+    mockIap.restorePurchases.mockImplementation(() => new Promise<undefined>(r => { sync = () => r(undefined); }));
+    const r = p.restore();
+    await wait(3000);
+    expect(p._state().busy).toBe(true);
+    await wait(90_000);
+    await expect(r).resolves.toBe('failed');
+    expect(p._state().busy).toBe(false);
+    const asked = mockIap.getAvailablePurchases.mock.calls.length;
+    sync(); await wait(3000);
+    expect(mockIap.getAvailablePurchases.mock.calls.length).toBe(asked);
+  });
+});

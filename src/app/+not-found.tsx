@@ -8,8 +8,8 @@ export default function NotFound() {
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <Stack.Screen options={{ headerShown: false }} />
       <Title>Page not found</Title>
-      <Body>That link doesn&apos;t go anywhere in Stitchgrain. Your pictures are safe.</Body>
-      <Button label="Go to my picture" onPress={() => router.replace('/')} />
+      <Body>That link doesn&apos;t go anywhere in Stitchgrain. Your patterns are safe.</Body>
+      <Button label="Your patterns" onPress={() => router.replace('/')} />
     </Screen>
   );
 }

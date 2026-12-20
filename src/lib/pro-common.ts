@@ -28,6 +28,7 @@ export const FREE_FOREVER = [
   'No ads and no account, ever',
 ] as const;
 
+export const CHANGED = 'This pattern was changed while its PDF was being made. Make the PDF again.';
 export const NEEDS_PRO = {
   more: 'Stitchgrain keeps one pattern for free. Stitchgrain Pro keeps as many as you like; or delete the one you have to make room.',
   pdf: 'The printable PDF is part of Stitchgrain Pro. Stitching from the screen stays free.',

@@ -1,18 +1,26 @@
 // My patterns: what is being stitched, and how far along it is.
-import { Redirect, router } from 'expo-router';
-import { useMemo } from 'react';
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { Finished } from '@/components/finished';
 import { Body, Button, Card, H2, Muted, Screen, Title, useTap } from '@/components/ui';
 import { type Pattern, tally } from '@/lib/model';
 import { usePro } from '@/lib/pro';
-import { canKeepMore, listed, unreadable, useData } from '@/lib/store';
+import { askAfterKeeping } from '@/lib/rate';
+import { CANT_OPEN, canKeepMore, listed, retryRead, unreadable, useData } from '@/lib/store';
 
 export default function Home() {
   const d = useData();
   const { pro } = usePro();
-  if (!d.settings.onboarded && !unreadable()) return <Redirect href="/welcome" />;
+  // Back on the list after keeping the first pattern: a moment for the page to settle, then Apple's own rating question.
+  useFocusEffect(useCallback(() => {
+    let here = true;
+    const t = setTimeout(() => { void askAfterKeeping(() => here); }, 800);
+    return () => { here = false; clearTimeout(t); };
+  }, []));
+  if (unreadable()) return <Screen><Title>Couldn&apos;t open your patterns</Title><Body>{CANT_OPEN}</Body><Button label="Try again" big onPress={() => { retryRead(); }} /></Screen>;
+  if (!d.settings.onboarded) return <Redirect href="/welcome" />;
   const all = listed(d);
   const make = () => router.push('/new');
   return (

@@ -13,6 +13,7 @@ import { today } from '@/lib/dates';
 import { pack, type Pattern, size, tidyName } from '@/lib/model';
 import { type Crop, pickPhoto, pixels, stitchesIn, stopPicking, subjectOf } from '@/lib/photo';
 import { usePro } from '@/lib/pro';
+import { noteFirstKept } from '@/lib/rate';
 import { addPattern, canKeepMore, useData } from '@/lib/store';
 import { say } from '@/lib/words';
 import { chartOf, type Made, tip } from '@/lib/work';
@@ -182,7 +183,10 @@ export default function New() {
       <Button label="Keep this pattern" big disabled={!ready}
         onPress={() => {
           if (!room) { router.push('/pro'); return; }
-          if (pattern && attempt(() => addPattern({ ...pattern, name: tidyName(name) || pattern.name }), "Couldn't keep the pattern")) router.replace({ pathname: '/pattern/[id]', params: { id } });
+          if (pattern && attempt(() => addPattern({ ...pattern, name: tidyName(name) || pattern.name }), "Couldn't keep the pattern")) {
+            if (!Object.keys(d.patterns).length) noteFirstKept();
+            router.replace({ pathname: '/pattern/[id]', params: { id } });
+          }
         }} />
       {room ? null : <Muted>You already have your free pattern. Pro keeps as many as you like.</Muted>}
       <Button label="Back to the photo" kind="quiet" onPress={() => { setFailed(null); setStep('frame'); }} />

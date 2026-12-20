@@ -32,7 +32,7 @@ export default function Settings() {
       const text = makeBackup(d);
       // Read back as Restore would, so a backup that couldn't be restored is never handed over.
       if (readBackup(text).patterns !== Object.keys(d.patterns).length) throw new Error('The backup came out incomplete. Try again.');
-      await shareText(text, backupName(today()), 'application/json');
+      await shareText(text, backupName(today()), 'application/json', undefined, undefined, () => { saving.current = false; }); // the sheet is up: it covers this page, and one that never answers cannot lock it
     }
     catch (e) { notify("Couldn't save the backup", (e as Error).message); }
   };

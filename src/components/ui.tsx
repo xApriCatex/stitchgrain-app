@@ -18,11 +18,11 @@ export function useBigText() {
 }
 
 /** Headings stop growing at this multiple so a word still fits on a line; body text and buttons grow fully. */
-/** The time now, redrawn every `ms` (screens must not read the clock while drawing, or a redraw changes what they show). */
+/** A clock that only goes forward (the phone's own can be set back), redrawn every `ms`. Screens must not read a clock while drawing. */
 export function useClock(ms: number): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
+    const t = setInterval(() => setNow(performance.now()), ms);
     return () => clearInterval(t);
   }, [ms]);
   return now;
@@ -36,7 +36,7 @@ export function Screen({ children, edges = ['top', 'left', 'right'], footer }: {
   const st = useSt();
   return (
     <SafeAreaView style={st.screen} edges={edges}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[st.scroll, footer ? { paddingBottom: 24 } : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets contentContainerStyle={[st.scroll, footer ? { paddingBottom: 24 } : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       {footer}
     </SafeAreaView>
   );
@@ -69,13 +69,12 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
 
 type BtnProps = { /** May be pressed again at once (Undo). */ quick?: boolean; label: string; onPress: () => void; kind?: 'primary' | 'quiet' | 'danger'; big?: boolean; hint?: string; disabled?: boolean };
 
-/** One action per tap burst: a double tap must not save twice or open a page twice. A double tap is under ~350 ms; a clock
- * set back (negative gap) never blocks the next tap. */
+/** One action per tap burst: a double tap must not save twice or open a page twice. A double tap is under ~350 ms. */
 export function useTap(act: () => void, quick = false): () => void {
-  const last = useRef(0);
+  const last = useRef(-Infinity);
   return () => {
-    const now = Date.now();
-    if (!quick && now >= last.current && now - last.current < 450) return;
+    const now = performance.now();
+    if (!quick && now - last.current < 450) return;
     last.current = now;
     act();
   };
