@@ -176,12 +176,46 @@ test('43bu: a keychain that cannot be read is never written over, and the copy o
   expect(mockKeychain.value).toBe('1 99999999999999');
 });
 
-test('43ch: "the App Store cannot be reached" goes once a price arrives', async () => {
+test('43bu: a refund waiting in a keychain that could not be read at launch locks Pro at the next check, offline too', async () => {
+  mockIap.getAvailablePurchases.mockImplementation(async () => owned);
+  const a = load();
+  await a.startPro(); await settle();
   mockIap.initConnection.mockImplementation(async () => false);
+  mockKeychain.refuseReads = true;
+  mockKeychain.value = '0 99999999999999';
+  const b = load();
+  await b.startPro(); await settle();
+  expect(b.isPro()).toBe(true); // nothing says otherwise yet
+  mockKeychain.refuseReads = false;
+  await b.refresh();
+  expect(b.isPro()).toBe(false);
+});
+
+test('43bu: what Apple says now beats an old "no" found later in the keychain, whatever its date', async () => {
+  mockKeychain.refuseReads = true;
+  mockKeychain.value = '0 99999999999999';
+  mockFileRefuse.on = true; // nothing on file, so the keychain alone remembers
+  mockKeychain.refuseWrites = true;
+  mockIap.getAvailablePurchases.mockImplementation(async () => owned);
+  const a = load();
+  await a.startPro(); await settle();
+  expect(a.isPro()).toBe(true);
+  mockKeychain.refuseReads = false; mockKeychain.refuseWrites = false; mockFileRefuse.on = false;
+  await a.refresh(); await settle();
+  expect(a.isPro()).toBe(true);
+  mockIap.initConnection.mockImplementation(async () => false);
+  const b = load();
+  await b.startPro();
+  expect(b.isPro()).toBe(true);
+});
+
+test('43ch: "the App Store cannot be reached" goes once a price arrives', async () => {
   const p = load();
   await p.startPro();
+  expect(p._state().price).toBe('$4.99');
+  mockIap.requestPurchase.mockImplementation(async () => { throw new Error(''); });
   await p.buy();
-  mockIap.initConnection.mockImplementation(async () => true);
+  expect(p._state().error).toMatch(/App Store/);
   await p.loadPrice();
   expect(p._state()).toMatchObject({ price: '$4.99', product: 'ready', error: null });
 });
@@ -202,6 +236,23 @@ describe('43fc, 43fd: App Store calls that never answer, or answer late', () => 
     expect(p.isPro()).toBe(false);
     void reported()(owned[0]); await wait(3000);
     expect(p.isPro()).toBe(true);
+  });
+
+  test('the late failure of a purchase given up on does not end the one started after it', async () => {
+    const p = load();
+    void p.startPro(); await wait(3000);
+    let fail!: (e: Error) => void;
+    mockIap.requestPurchase.mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
+    void p.buy(); await wait(3000 + p.BUY_MS);
+    expect(p._state().busy).toBe(false);
+    mockIap.requestPurchase.mockImplementationOnce(() => new Promise(() => {}));
+    void p.buy(); await wait(3000);
+    expect(mockIap.requestPurchase).toHaveBeenCalledTimes(2);
+    const late = Object.assign(new Error('late'), { code: 'network' });
+    (mockIap.purchaseErrorListener.mock.calls as unknown as [(e: Error) => void][]).at(-1)![0](late);
+    fail(late); await wait(100);
+    (mockIap.purchaseErrorListener.mock.calls as unknown as [(e: Error) => void][]).at(-1)![0](late);
+    expect(p._state()).toMatchObject({ busy: true, error: null });
   });
 
   test('a Restore that was given up on asks Apple nothing more when its late answer arrives', async () => {

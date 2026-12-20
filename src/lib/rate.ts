@@ -16,17 +16,16 @@ export const maybeAskForRating = (before: number, after: () => number) => ask(()
 let kept = false;
 export function noteFirstKept() { kept = true; }
 export async function askAfterKeeping(here: () => boolean): Promise<void> {
-  if (!kept) return;
-  kept = false;
-  await ask(here);
+  if (kept) await ask(() => kept && here(), () => { kept = false; }); // left too soon: asked at the next visit to the list
 }
 
-async function ask(still: () => boolean): Promise<void> {
+async function ask(still: () => boolean, asking?: () => void): Promise<void> {
   if (!still()) return;
   try {
     if (!(await StoreReview.isAvailableAsync())) return;
     if (!still()) return; // taken back, or the page was left, while we asked
     if (AppState.currentState !== 'active') return; // the person left while we asked; never prompt in the background
+    asking?.();
     await StoreReview.requestReview();
   } catch {
     // A rating prompt is never worth an error message.

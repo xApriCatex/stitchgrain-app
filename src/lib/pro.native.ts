@@ -129,6 +129,8 @@ async function remember(v: '0' | '1'): Promise<boolean> {
   return latest === d && (fileHas >= d.rev || keyHas >= d.rev);
 }
 
+// The keychain did not answer, so a newer decision may be waiting in it: it is read again at every check until it does.
+let keyUnread = false;
 /** The remembered answer: the newer of the two copies; undefined if neither could be read. */
 async function recall(): Promise<string | null | undefined> {
   let fromFile: Decision | null = null;
@@ -140,6 +142,7 @@ async function recall(): Promise<string | null | undefined> {
     if (f.exists) { fromFile = decode(f.textSync()); if (!fromFile) { console.warn('pro cache file unreadable'); return undefined; } }
   } catch (e) { console.warn('pro cache file', e); return undefined; }
   const raw = await readSecret(CACHE_KEY);
+  keyUnread = raw === undefined;
   const fromKey = decode(raw);
   if (fromFile) fileHas = Math.max(fileHas, fromFile.rev);
   // 43bu/43gm: a keychain that could not be read may hold a newer answer than the file. It is never written over, and a
@@ -153,8 +156,12 @@ async function recall(): Promise<string | null | undefined> {
       // A copy that is missing or older is brought up to date (this also moves a pre-revision value to the new form).
       latest = { v: best.v, rev: best.rev || ++lastRev };
       if (fileHas < latest.rev || keyHas < latest.rev) void persist();
+    } else if (latest.v !== best.v && best.rev >= latest.rev) {
+      // Apple answered while the keychain could not be read: Apple's word is the newer one, whatever the clock said.
+      latest = { v: latest.v, rev: ++lastRev };
+      void persist();
     }
-    return best.v;
+    return latest.v;
   }
   return raw === undefined ? undefined : null;
 }
@@ -209,8 +216,10 @@ export async function refresh() {
   if (unsaved()) void persist();
   let copyJustRead = false;
   // Rule 40b: a keychain that couldn't be read at launch is asked again on every check, not only at startup.
-  if (keychainFailed) {
+  if (keychainFailed || keyUnread) {
     const cached = await recall();
+    // The file said Pro and the keychain, read at last, holds a newer "no" (a refund): Pro locks.
+    if (cached === '0' && seen === changes && state.status === 'owned') set({ status: 'free' });
     if (cached !== undefined) {
       keychainFailed = false;
       if (state.error === CHECK_FAILED) set({ error: null }); // rule 43ch: its cause is gone
@@ -284,6 +293,7 @@ function listen(kit: typeof IAP): boolean {
     });
     kit.purchaseErrorListener(e => {
       if (isPending(e.code)) return waiting();
+      if (crossed) return; // whose error this is cannot be told: each purchase's own answer says it, in buy()
       set({ busy: false, error: e.code === kit.ErrorCode.UserCancelled ? null : e.message || NO_STORE });
     });
   } catch {
@@ -360,25 +370,33 @@ export async function loadPrice() {
   }
 }
 
+// A purchase given up on (BUY_MS) may still answer later. Its late failure never ends the one started after it.
+let buyRun = 0;
+let openBuys = 0;
+let crossed = false; // more than one purchase has been out at once, and not all have answered
 export async function buy() {
   if (state.busy || state.status === 'waiting' || isPro()) return;
   if (!state.price) return loadPrice(); // never a purchase whose price wasn't shown
   set({ busy: true, error: null });
+  const run = ++buyRun;
   armBuyTimer();
   if (!(await connect()) || !iap) {
-    set({ busy: false, error: iap && !nativeBroken ? NO_STORE : STORE_MISSING });
+    if (run === buyRun) set({ busy: false, error: iap && !nativeBroken ? NO_STORE : STORE_MISSING });
     return;
   }
+  if (run !== buyRun || !state.busy) return; // given up on while connecting: Apple's sheet never opens unasked
+  crossed = openBuys > 0;
+  openBuys++;
   try {
     await iap.requestPurchase({ request: { apple: { sku: SKU } }, type: 'in-app' });
   } catch (e) {
     // Usually also reported by purchaseErrorListener; handled here too so a failure is never silent.
     const err = e as { code?: string; message?: string };
     if (isPending(err?.code)) return waiting();
-    if (state.status !== 'owned') {
+    if (state.status !== 'owned' && run === buyRun) {
       set({ busy: false, error: err?.code === iap.ErrorCode.UserCancelled ? null : err?.message || NO_STORE });
     }
-  }
+  } finally { openBuys--; }
 }
 
 // Apple's purchase sheet has no time limit (the person is reading it). But a purchase still unanswered this long with the

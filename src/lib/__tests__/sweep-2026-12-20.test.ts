@@ -69,7 +69,7 @@ describe("43cf: every write a screen makes goes through the couldn't-save wrappe
 test('43fp: the shared page moves out of the way of the keyboard', () => {
   const typing = all.filter(f => short(f) === 'components/ui.tsx' || /<(TextInput|Field)\b/.test(text(f)));
   for (const f of typing) for (const m of text(f).matchAll(/<ScrollView\b[^>]*>/g)) {
-    if (!/\bhorizontal\b/.test(m[0])) expect([short(f), m[0]]).toEqual([short(f), expect.stringContaining('automaticallyAdjustKeyboardInsets')]);
+    if (!/\bhorizontal\b/.test(m[0])) expect([short(f), m[0]]).toEqual([short(f), expect.stringMatching(/\sautomaticallyAdjustKeyboardInsets(?=[\s>])/)]);
   }
 });
 

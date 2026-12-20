@@ -53,6 +53,7 @@ name: Threads, a swap and printing's price
 - tapOn: "Name of the pattern"
 - inputText: " two"
 - waitForAnimationToEnd
+- assertVisible: "Name of the pattern"
 - takeScreenshot: 10b-name
 - pressKey: Enter
 - waitForAnimationToEnd

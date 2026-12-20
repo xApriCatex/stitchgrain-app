@@ -37,16 +37,19 @@ function List({ p, done }: { p: Pattern; done: string }) {
   const [open, setOpen] = useState<number | null>(null);
   const [name, setName] = useState(p.name);
   const [busy, setBusy] = useState(false);
+  const job = useRef(0); // only the newest PDF may free the button
   const list = useMemo(() => tally(p, done), [p, done]);
   const s = size(p), all = list.reduce((a, t) => a + skeins(t.total, p.count), 0);
 
   const print = async () => {
     if (!pro) { router.push('/pro'); return; }
+    const mine = ++job.current;
+    const free = () => { if (mine === job.current) setBusy(false); };
     setBusy(true);
     // The chart on paper must be the chart in the app: one changed or deleted meanwhile is not handed over. The button works
     // again as soon as the share sheet is up, so a sheet that never answers cannot lock it.
-    try { await sharePdf(p, () => getData().patterns[p.id] === p, () => setBusy(false)); } catch (e) { notify("Couldn't make the PDF", (e as Error).message); }
-    setBusy(false);
+    try { await sharePdf(p, () => getData().patterns[p.id] === p, free); } catch (e) { notify("Couldn't make the PDF", (e as Error).message); }
+    free();
   };
   const remove = async () => {
     if (!(await confirm(`Delete ${p.name}?`, 'The chart and every stitch you have marked go with it. This cannot be undone.', 'Delete'))) return;

@@ -81,7 +81,10 @@ test('43eg: a second damaged copy never replaces the first, and both go when the
   }
   const kept = mockDb.prepare("SELECT json FROM item WHERE kind = 'bad:pattern' ORDER BY json").all().map((r: { json: string }) => r.json);
   expect(kept).toEqual(['{first', '{second']);
+  mockDb.exec("INSERT INTO item VALUES ('pattern', 'pattern1', '{third')");
+  mockFail.on = 'bad:pattern'; // the newest one could not even be set aside
   const b = launch(); b.loadAll();
+  mockFail.on = '';
   expect(b.setAside()).toBe(2); // one pattern and its progress, however many copies
   b.remove('pattern', 'pattern1'); b.remove('done', 'pattern1');
   expect(mockDb.prepare('SELECT count(*) AS n FROM item').get().n).toBe(0);

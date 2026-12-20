@@ -77,9 +77,13 @@ export function loadAll(): Data {
 const WAS = "substr(b.id, 1, instr(b.id || '~', '~') - 1)";
 
 /** Damaged rows still set aside, less any saved again since: what a backup would leave out, at any start. */
-export const setAside = () => stuck.filter(r => open().getFirstSync<{ json: string }>('SELECT json FROM item WHERE kind = ? AND id = ?', r.kind, r.id)?.json === r.json).length
-  + (open().getFirstSync<{ n: number }>(`SELECT count(DISTINCT b.kind || ' ' || ${WAS}) AS n FROM item b WHERE b.kind LIKE 'bad:%'
-  AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = ${WAS})`)?.n ?? 0);
+export function setAside() {
+  const d = open(), lost = new Set<string>(); // each item once, however many damaged copies of it there are
+  for (const r of stuck) if (d.getFirstSync<{ json: string }>('SELECT json FROM item WHERE kind = ? AND id = ?', r.kind, r.id)?.json === r.json) lost.add(`bad:${r.kind} ${r.id}`);
+  for (const r of d.getAllSync<{ was: string }>(`SELECT b.kind || ' ' || ${WAS} AS was FROM item b WHERE b.kind LIKE 'bad:%'
+    AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = ${WAS})`)) lost.add(r.was);
+  return lost.size;
+}
 
 export function put(kind: Kind, id: string, value: unknown) {
   open().runSync('INSERT OR REPLACE INTO item (kind, id, json) VALUES (?, ?, ?)', kind, id, JSON.stringify(value));
