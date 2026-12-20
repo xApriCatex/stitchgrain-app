@@ -28,10 +28,16 @@ name: A photo becomes a kept pattern
 - tapOn:
     text: "Photo, .*"
     index: 0
-# A freshly started simulator took 66 to 85 s to hand over its first photo (run 50562734860), the app idle meanwhile.
-- extendedWaitUntil:
-    visible: "Make the chart"
-    timeout: 240000
+# Apple's photo service does not hand the photo over while the robot keeps reading the screen: it came only after the robot
+# gave up, after 60 s (run 50562734860) and after 240 s (run 50566020196), the app idle meanwhile. So: 5 s of leaving
+# the phone alone between looks, up to 12 times.
+- repeat:
+    times: 12
+    while:
+      notVisible: "Make the chart"
+    commands:
+      - evalScript: "${var t = Date.now(); while (Date.now() - t < 5000) {}}"
+- assertVisible: "Make the chart"
 - waitForAnimationToEnd
 - takeScreenshot: 03-frame
 - tapOn: "Make the chart"
