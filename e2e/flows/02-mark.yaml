@@ -16,10 +16,18 @@ name: Stitches are marked by finger
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "Mark stitches"
-- doubleTapOn:
+- tapOn:
     point: 50%,30%
-    delay: 900
-- waitForAnimationToEnd
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "My pattern, 1 of .* stitches done"
+    timeout: 10000
+- tapOn:
+    point: 50%,30%
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "My pattern, 0 of .* stitches done"
+    timeout: 10000
 - swipe:
     start: 25%,35%
     end: 75%,45%

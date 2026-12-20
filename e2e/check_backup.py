@@ -15,13 +15,6 @@ def rows(db):
     return got
 
 
-def holds(value, wanted):
-    """True when `wanted` sits somewhere inside the backup."""
-    if value == wanted:
-        return True
-    return any(holds(v, wanted) for v in (value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()))
-
-
 def main():
     files = sorted(p for p in Path(sys.argv[1]).rglob('*') if p.is_file())
     if len(files) != 1:
@@ -29,10 +22,13 @@ def main():
     backup, saved = json.loads(files[0].read_text(encoding='utf-8')), rows(sys.argv[2])
     if not saved.get('pattern') or not saved.get('done'):
         sys.exit('FAILED: the database holds no pattern to compare the backup with')
-    for kind, items in saved.items():
-        for i, value in items.items():
-            if not holds(backup, value):
-                sys.exit(f'FAILED: the backup lacks the {kind} {i} as it is stored')
+    # The same things readBackup in src/lib/backup.ts asks for, so a file the app would refuse fails here too.
+    if backup.get('kind') != 'stitchgrain-patterns' or backup.get('version') != 1 or not isinstance(backup.get('settings'), dict):
+        sys.exit(f"FAILED: not a Stitchgrain backup (kind {backup.get('kind')}, version {backup.get('version')})")
+    if backup.get('patterns') != saved['pattern']:
+        sys.exit('FAILED: the patterns in the backup are not the stored ones, each under its own id')
+    if backup.get('done') != saved['done'] or set(saved['done']) != set(saved['pattern']):
+        sys.exit('FAILED: the marks in the backup are not the stored ones, each under its pattern')
     print(f'Backup: {files[0].name} holds the pattern and its marks exactly (ok)')
 
 

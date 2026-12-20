@@ -11,7 +11,7 @@ import { Finished } from '@/components/finished';
 import { Body, Button, Chip, Chips, Field, H2, Muted, Pair, Screen, Segmented } from '@/components/ui';
 import { today } from '@/lib/dates';
 import { pack, type Pattern, size, tidyName } from '@/lib/model';
-import { type Crop, pickPhoto, pixels, stitchesIn, subjectOf } from '@/lib/photo';
+import { type Crop, pickPhoto, pixels, stitchesIn, stopPicking, subjectOf } from '@/lib/photo';
 import { usePro } from '@/lib/pro';
 import { addPattern, canKeepMore, useData } from '@/lib/store';
 import { say } from '@/lib/words';
@@ -49,7 +49,7 @@ export default function New() {
   const [id] = useState(() => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`);
   const [opening, setOpening] = useState(false); // the picker is up, or iOS is still fetching the photo chosen in it
   const [again, setAgain] = useState(0);
-  const turn = useRef(0), photo = useRef(0);
+  const turn = useRef(0), photo = useRef(0), request = useRef(0);
 
   const crop = useMemo<Crop | null>(() => {
     if (!img) return null;
@@ -62,7 +62,7 @@ export default function New() {
 
   useEffect(() => {
     const mine = ++turn.current; // only the newest request may land, and none once the page goes back to the photo
-    if (!key || !img || !crop) return;
+    if (!key || !img || !crop || made?.key === key) return; // the same chart again needs no second making
     // A photo that cannot be read fails inside the promise, so it is caught with the rest.
     Promise.resolve().then(() => {
       const px = pixels(img, crop, Number(wide));
@@ -79,6 +79,7 @@ export default function New() {
 
   const choose = async () => {
     if (opening) return;
+    const asked = ++request.current;
     setOpening(true);
     try {
       const next = await pickPhoto();
@@ -88,8 +89,10 @@ export default function New() {
       void subjectOf(next).then((m) => { if (photo.current === mine) setMask(m); });
       setImg(next.img); setAt({ zoom: 1, x: 0.5, y: 0.5 }); setStep('frame'); setMade(null);
     } catch (e) { notify("Couldn't open the photo", (e as Error).message); }
-    finally { setOpening(false); }
+    finally { if (request.current === asked) setOpening(false); }
   };
+  const stopWaiting = () => { request.current++; stopPicking(); setOpening(false); };
+  useEffect(() => stopPicking, []); // leaving the page gives up too
 
   const pattern = useMemo<Pattern | null>(() => (made ? { id, name: 'My pattern', made: today(), w: made.chart.w, h: made.chart.h,
     cells: pack(made.chart.cells), threads: made.chart.codes, count: 14 } : null), [made, id]);
@@ -100,7 +103,7 @@ export default function New() {
         <H2>Start with a photo</H2>
         <Body>Clear, bright photos with one main subject stitch best: a pet, a face close up, a house, a boat.</Body>
         <Button label={opening ? OPENING : 'Choose a photo'} big disabled={opening} onPress={() => { void choose(); }} hint="Opens your photos. Stitchgrain sees only the one you choose." />
-        {opening ? <Muted>A photo kept in iCloud can take a minute to arrive.</Muted> : null}
+        {opening ? <><Muted>A photo kept in iCloud can take a minute to arrive.</Muted><Button label="Stop waiting" kind="quiet" onPress={stopWaiting} /></> : null}
         <Muted>The photo is never uploaded, and Stitchgrain does not keep a copy of it.</Muted>
       </Screen>
     );
@@ -134,6 +137,7 @@ export default function New() {
         </Pair>
         <Button label="Make the chart" big onPress={() => setStep('chart')} />
         <Button label={opening ? OPENING : 'Choose another photo'} kind="quiet" disabled={opening} onPress={() => { void choose(); }} />
+        {opening ? <Button label="Stop waiting" kind="quiet" onPress={stopWaiting} /> : null}
       </Screen>
     );
   }
@@ -181,7 +185,7 @@ export default function New() {
           if (pattern && attempt(() => addPattern({ ...pattern, name: tidyName(name) || pattern.name }), "Couldn't keep the pattern")) router.replace({ pathname: '/pattern/[id]', params: { id } });
         }} />
       {room ? null : <Muted>You already have your free pattern. Pro keeps as many as you like.</Muted>}
-      <Button label="Back to the photo" kind="quiet" onPress={() => setStep('frame')} />
+      <Button label="Back to the photo" kind="quiet" onPress={() => { setFailed(null); setStep('frame'); }} />
     </Screen>
   );
 }

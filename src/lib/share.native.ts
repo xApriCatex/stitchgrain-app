@@ -14,10 +14,10 @@ export async function shareText(text: string, name: string, mimeType: string, st
   // Each share gets its own folder, so two quick taps never write or delete the other's file.
   const dir = new Directory(shares(), `${Date.now()}-${++seq}`);
   dir.create({ intermediates: true, idempotent: true });
-  const f = new File(dir, name);
-  f.create();
-  await f.write(text);
   try {
+    const f = new File(dir, name);
+    f.create();
+    await f.write(text);
     if (stillAllowed && !stillAllowed()) throw new Error(refusal);
     await Sharing.shareAsync(f.uri, { mimeType, dialogTitle: 'Save or send', UTI: 'public.json' });
   } finally {

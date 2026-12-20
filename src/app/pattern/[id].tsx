@@ -32,6 +32,7 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
   const before = useRef(0);
   const waiting = useRef<number[]>([]);
   const failed = useRef(false); // a stroke that could not be saved says so once, and stops
+  const redo = useRef<Stroke | null>(null); // the part of a failed stroke that was saved: drawn over again, it keeps its direction
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const list = useMemo(() => tally(p, done), [p, done]);
   const total = list.reduce((a, t) => a + t.total, 0), made = list.reduce((a, t) => a + t.done, 0);
@@ -49,7 +50,9 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
     if (failed.current || !mine.length || now === undefined) return;
     if (!stroke.current) {
       // The first stitch touched decides: a stroke that starts on a marked stitch unmarks.
-      stroke.current = { cells: [], on: !isDone(now, mine[0]) };
+      const r = redo.current;
+      stroke.current = { cells: [], on: r?.cells.includes(mine[0]) ? r.on : !isDone(now, mine[0]) };
+      redo.current = null;
       before.current = tally(p, now).reduce((n, x) => n + x.done, 0);
     }
     const s = stroke.current, fresh = [...new Set(mine)].filter((i) => isDone(now, i) !== s.on);
@@ -61,16 +64,17 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
     // Saved ten times a second while the finger moves, and at once when it lifts or another finger lands.
     if (!end) { timer.current ??= setTimeout(save, 100); return; }
     save();
-    const s = stroke.current;
+    const s = stroke.current, broke = failed.current;
     stroke.current = null; failed.current = false;
     if (!s?.cells.length) return;
+    if (broke) redo.current = s;
     setUndo((u) => [...u.slice(-19), s]);
-    if (s.on) void maybeAskForRating(before.current, () => { const now = getData().done[p.id]; return now === undefined ? 0 : tally(p, now).reduce((n, x) => n + x.done, 0); });
+    if (s.on && !broke) void maybeAskForRating(before.current, () => { const now = getData().done[p.id]; return now === undefined ? 0 : tally(p, now).reduce((n, x) => n + x.done, 0); });
   };
   const back = () => {
     if (stroke.current || waiting.current.length) return; // a finger is still drawing: its stroke ends first
     const s = undo[undo.length - 1];
-    if (s && attempt(() => markStitches(p.id, s.cells, !s.on), "Couldn't undo")) setUndo((u) => u.slice(0, -1));
+    if (s && attempt(() => markStitches(p.id, s.cells, !s.on), "Couldn't undo")) { redo.current = null; setUndo((u) => u.slice(0, -1)); }
   };
 
   return (

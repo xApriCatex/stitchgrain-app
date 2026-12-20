@@ -13,20 +13,30 @@ const LONGEST = 1600;
 /** `uri` is the app's own temporary copy, which the cut-out reads. */
 export type Photo = { img: SkImage; uri: string };
 
-let picking = false;
-/** The phone's own picker; null when cancelled. One at a time. */
+let picking = 0, asked = 0; // which request is open; 0 for none
+/** Gives up on a photo that never arrives. If it turns up later it is thrown away. */
+export function stopPicking() { picking = 0; }
+
+/** The phone's own picker; null when cancelled or given up on. One at a time. */
 export async function pickPhoto(): Promise<Photo | null> {
   if (picking) return null;
-  picking = true;
+  const mine = picking = ++asked;
   try {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, exif: false });
     const a = r.canceled ? null : r.assets?.[0];
     if (!a) return null;
-    try { return await openPhoto(a.uri); } finally { dropTemp(a.uri); }
+    try {
+      if (picking !== mine) return null;
+      const photo = await openPhoto(a.uri);
+      if (picking === mine) return photo;
+      dropTemp(photo.uri);
+      return null;
+    } finally { dropTemp(a.uri); }
   } catch (e) {
     console.warn('photo', e);
+    if (picking !== mine) return null;
     throw new Error(PHOTO_FAILED);
-  } finally { picking = false; }
+  } finally { if (picking === mine) picking = 0; }
 }
 
 export async function openPhoto(uri: string): Promise<Photo> {
@@ -80,10 +90,14 @@ export function stitchesIn(mask: SkImage, crop: Crop, p: Picture, wide: number):
 /** The main subject, found on the phone by Apple's own cut-out (iOS 17 and later); null when there is none to find. */
 export async function subjectOf(p: Photo): Promise<SkImage | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const search = Promise.resolve().then(() => CutOut?.subject(p.uri));
+  // The app's own copy goes when Apple's search has finished with it, which may be after the wait below is over.
+  const drop = () => dropTemp(p.uri);
+  void search.then(drop, drop);
   try {
     // Apple's search has no time limit of its own. After ten seconds the chart is offered without it.
-    const b64 = await Promise.race([CutOut?.subject(p.uri), new Promise<null>((go) => { timer = setTimeout(() => go(null), 10000); })]);
+    const b64 = await Promise.race([search, new Promise<null>((go) => { timer = setTimeout(() => go(null), 10000); })]);
     return b64 ? Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(b64)) : null;
   } catch (e) { console.warn('cut-out', e); return null; } // the chart simply keeps its background
-  finally { clearTimeout(timer); dropTemp(p.uri); } // the last reader of the app's own copy
+  finally { clearTimeout(timer); }
 }
