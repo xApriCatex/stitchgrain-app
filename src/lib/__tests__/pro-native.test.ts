@@ -289,6 +289,34 @@ describe('43fc, 43fd: App Store calls that never answer, or answer late', () => 
     expect(p._state()).toMatchObject({ busy: true, error: null });
   });
 
+  test('a purchase whose error was reported before Restore began does not free the buttons of that Restore', async () => {
+    const p = load();
+    void p.startPro(); await wait(3000);
+    let fail!: (e: Error) => void;
+    mockIap.requestPurchase.mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
+    void p.buy(); await wait(1000);
+    const err = Object.assign(new Error('failed'), { code: 'network' });
+    (mockIap.purchaseErrorListener.mock.calls as unknown as [(e: Error) => void][]).at(-1)![0](err);
+    expect(p._state().busy).toBe(false);
+    mockIap.restorePurchases.mockImplementationOnce(() => new Promise(() => {}));
+    void p.restore(); await wait(100);
+    fail(err); await wait(100);
+    expect(p._state()).toMatchObject({ busy: true, error: null });
+  });
+
+  test('an Ask to Buy wait that begins during a Restore keeps that Restore busy, and outlives it', async () => {
+    const p = load();
+    void p.startPro(); await wait(3000);
+    let synced!: () => void;
+    mockIap.restorePurchases.mockImplementationOnce(() => new Promise(r => { synced = () => r(undefined); }));
+    void p.restore(); await wait(100);
+    const deferred = Object.assign(new Error('deferred'), { code: 'deferred' });
+    (mockIap.purchaseErrorListener.mock.calls as unknown as [(e: Error) => void][]).at(-1)![0](deferred);
+    expect(p._state()).toMatchObject({ status: 'waiting', busy: true });
+    synced(); await wait(3000);
+    expect(p._state()).toMatchObject({ status: 'waiting', busy: false });
+  });
+
   test('a Restore that was given up on asks Apple nothing more when its late answer arrives', async () => {
     const p = load();
     void p.startPro(); await wait(3000);

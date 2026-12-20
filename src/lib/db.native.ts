@@ -63,7 +63,9 @@ export function loadAll(): Data {
   const { data, bad } = checkData(raw);
   const gone: string[] = []; // patterns whose progress row is not there at all
   for (const b of bad) { const r = from.get(`${b.list}:${b.id}`); if (!r) gone.push(b.id); else if (!damaged.includes(r)) damaged.push(r); }
-  problem = damaged.length + gone.length;
+  // Marks set aside at an earlier start were reported then; only marks that vanished are news now.
+  const known = new Set(d.getAllSync<{ was: string }>(`SELECT ${WAS} AS was FROM item b WHERE b.kind = 'bad:done'`).map(r => r.was));
+  problem = damaged.length + gone.filter(id => !known.has(id)).length;
   // Said once: an empty row is written, so the next start finds one.
   try { if (gone.length) tx(() => gone.forEach((id) => put('done', id, data.done[id]))); } catch (e) { console.warn('empty progress', e); }
   stuck = [];
@@ -79,12 +81,14 @@ export function loadAll(): Data {
 /** The item a set-aside row was: its id before the "~". */
 const WAS = "substr(b.id, 1, instr(b.id || '~', '~') - 1)";
 
-/** Damaged rows still set aside, less any saved again since: what a backup would leave out, at any start. */
+/** Damaged rows still set aside, less any saved again since: what a backup would leave out, at any start. The empty
+ * progress loadAll writes is not "saved again": marks count as back only once a stitch is marked. */
 export function setAside() {
   const d = open(), lost = new Set<string>(); // each item once, however many damaged copies of it there are
   for (const r of stuck) if (d.getFirstSync<{ json: string }>('SELECT json FROM item WHERE kind = ? AND id = ?', r.kind, r.id)?.json === r.json) lost.add(`bad:${r.kind} ${r.id}`);
   for (const r of d.getAllSync<{ was: string }>(`SELECT b.kind || ' ' || ${WAS} AS was FROM item b WHERE b.kind LIKE 'bad:%'
-    AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = ${WAS})`)) lost.add(r.was);
+    AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = ${WAS}
+      AND (g.kind != 'done' OR trim(g.json, '"0') != ''))`)) lost.add(r.was);
   return lost.size;
 }
 

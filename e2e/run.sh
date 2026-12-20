@@ -139,6 +139,7 @@ content() { python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import chec
 yn() { if "$@" >/dev/null; then echo yes; else echo no; fi; }
 # What the app and the phone were doing when a flow failed, kept before any retry (43gv). From Cratebox.
 stood() {
+  rm -f "$OUT/$F-at-failure.png"  # never an earlier try's picture: no picture proves nothing
   xcrun simctl io "$UDID" screenshot "$OUT/$F-at-failure.png" >/dev/null 2>&1 || true
   local PID; PID="$(pgrep -f "\.app/$NAME\$" | head -1)"
   if [ -n "$PID" ]; then
@@ -217,6 +218,7 @@ for F in $FLOWS; do
     echo "Verdict on $F: $VERDICT"
     if [ "$VERDICT" = again ]; then
       echo "ROBOT DRIVER DIED before $F had done anything (the phone is still up): running $F once more; first try kept in $F-driver-died"
+      mv "$OUT/$F-at-failure.png" "$OUT/$F-driver-died-at-failure.png" 2>/dev/null
       mv "$OUT/$F" "$OUT/$F-driver-died"; mv "$OUT/$F.xml" "$OUT/$F-driver-died.xml" 2>/dev/null
       continue
     fi

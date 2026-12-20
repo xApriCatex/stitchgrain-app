@@ -1,6 +1,6 @@
 // The phone's own storage on a real SQLite: saved, read back, a damaged row set aside once, a failed restore undone.
 /* eslint-disable @typescript-eslint/no-require-imports -- a fresh copy of the module per launch */
-import { noneDone, type Pattern } from '../model';
+import { mark, noneDone, type Pattern } from '../model';
 let mockDb = new (require('node:sqlite').DatabaseSync)(':memory:');
 const mockFail = { on: '' };
 jest.mock('expo-sqlite', () => ({
@@ -42,7 +42,7 @@ test('damaged progress never costs the pattern: it opens with nothing marked', (
   const b = launch();
   expect(b.loadAll().done).toEqual({ pattern1: none });
   expect(b.loadProblem()).toBe(1);
-  b.put('done', 'pattern1', none);
+  b.put('done', 'pattern1', mark(make('pattern1'), none, [0], true));
   expect(b.setAside()).toBe(0);
 });
 
@@ -127,4 +127,19 @@ test('damaged progress is set aside as it was found, counted once, and never rep
   expect(b.loadAll().done).toEqual({ pattern1: none });
   expect(b.loadProblem()).toBe(1);
   expect(mockDb.prepare("SELECT json FROM item WHERE kind = 'bad:done'").all().map((r: { json: string }) => r.json)).toEqual(['{torn marks']);
+});
+
+test('damaged marks stay counted as left out of a backup at every later start, until a stitch is marked again', () => {
+  mockDb.exec('DELETE FROM item');
+  const a = launch(); a.loadAll(); save(a, 'pattern1');
+  mockDb.exec("UPDATE item SET json = '{torn marks' WHERE kind = 'done'");
+  launch().loadAll();
+  for (let i = 0; i < 2; i++) {
+    const b = launch(); b.loadAll();
+    expect(b.loadProblem()).toBe(0); // said at the start that found it
+    expect(b.setAside()).toBe(1);
+  }
+  const c = launch(); c.loadAll();
+  c.put('done', 'pattern1', mark(make('pattern1'), none, [0], true));
+  expect(c.setAside()).toBe(0);
 });

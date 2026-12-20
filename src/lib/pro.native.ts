@@ -176,7 +176,8 @@ function waiting() {
   if (state.status === 'owned') return;
   // A newer fact than any check still in flight: an older "not owned" must not clear the wait and re-enable Buy (43fd).
   changes++;
-  set({ status: 'waiting', busy: false, error: WAITING });
+  // A Restore still running keeps its buttons: only its own end frees them.
+  set({ status: 'waiting', busy: restoring ? state.busy : false, error: WAITING });
 }
 
 const isPending = (code: unknown) => !!iap && (code === iap.ErrorCode.DeferredPayment || code === iap.ErrorCode.Pending);
@@ -462,6 +463,7 @@ export function restore(): Promise<RestoreResult> {
   // A second tap while the first is still asking Apple gets the same answer, never a false "none found".
   if (restoring) return restoring;
   const run = ++restoreRun;
+  buyRun++; // an earlier purchase answering late no longer touches the buttons
   const wasPro = isPro();
   const dropped = new Promise<RestoreResult>(res => { dropRestore = () => res(found(wasPro)); });
   const p = Promise.race([doRestore(() => run !== restoreRun, wasPro), dropped]).finally(() => {
@@ -483,6 +485,7 @@ function found(wasPro: boolean): RestoreResult {
 }
 
 async function doRestore(dropped: () => boolean, wasPro: boolean): Promise<RestoreResult> {
+  const wasWaiting = state.status === 'waiting';
   set({ busy: true, error: null });
   try {
     let seen = ++changes;
@@ -521,9 +524,9 @@ async function doRestore(dropped: () => boolean, wasPro: boolean): Promise<Resto
     }
     if (yes === false && synced) {
       // Apple answered "not owned": Pro goes (a refund, saved before the answer so a restart cannot bring it back), and
-      // a declined Ask to Buy wait ends. "None found" never keeps Pro switched on.
+      // a declined Ask to Buy wait ends (never one that began during this Restore). "None found" never keeps Pro switched on.
       if (state.status === 'owned') await revoke();
-      else if (state.status === 'waiting') set({ status: 'free', error: null });
+      else if (state.status === 'waiting' && wasWaiting) set({ status: 'free', error: null });
       return isPro() ? 'restored' : 'none'; // a purchase approved while the refund was saving
     }
     return found(wasPro);
