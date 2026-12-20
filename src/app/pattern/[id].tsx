@@ -1,6 +1,6 @@
 // The chart, for stitching from: move around it, show one thread at a time, mark what is stitched.
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,15 +11,15 @@ import { Swatch } from '@/components/swatch';
 import { Button, Muted, Pair, Segmented } from '@/components/ui';
 import { isDone, type Pattern, tally, THREAD } from '@/lib/model';
 import { maybeAskForRating } from '@/lib/rate';
-import { era, getData, markStitches, useData } from '@/lib/store';
+import { getData, markStitches, useData, useEra } from '@/lib/store';
 import { F, NUM, S, themed } from '@/theme';
 
 export default function PatternScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const d = useData();
+  const d = useData(), era = useEra();
   const p = typeof id === 'string' && Object.hasOwn(d.patterns, id) ? d.patterns[id] : null;
   if (!p) return <Gone />;
-  return <Chart key={`${p.id}:${era()}`} p={p} done={d.done[p.id]} />;
+  return <Chart key={`${p.id}:${era}`} p={p} done={d.done[p.id]} />;
 }
 
 type Stroke = { cells: number[]; on: boolean };
@@ -34,6 +34,8 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
   const waiting = useRef<number[]>([]);
   const failed = useRef(false); // a stroke that could not be saved says so once, and stops
   const redo = useRef<Stroke | null>(null); // the part of a failed stroke that was saved: drawn over again, it keeps its direction
+  const here = useRef(true); // this page is the one on screen: the rating question is never asked over another
+  useFocusEffect(useCallback(() => { here.current = true; return () => { here.current = false; }; }, []));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const list = useMemo(() => tally(p, done), [p, done]);
   const total = list.reduce((a, t) => a + t.total, 0), made = list.reduce((a, t) => a + t.done, 0);
@@ -70,7 +72,7 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
     if (!s?.cells.length) return;
     if (broke) redo.current = s;
     setUndo((u) => [...u.slice(-19), s]);
-    if (s.on && !broke) void maybeAskForRating(before.current, () => { const now = getData().done[p.id]; return now === undefined ? 0 : tally(p, now).reduce((n, x) => n + x.done, 0); });
+    if (s.on && !broke) void maybeAskForRating(before.current, () => { const now = getData().done[p.id]; return now === undefined || !here.current ? 0 : tally(p, now).reduce((n, x) => n + x.done, 0); });
   };
   const back = () => {
     if (stroke.current || waiting.current.length) return; // a finger is still drawing: its stroke ends first

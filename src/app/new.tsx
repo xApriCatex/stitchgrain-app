@@ -22,6 +22,7 @@ import { useC } from '@/theme';
 type Frame = 'whole' | 'square' | 'tall' | 'wide';
 const FRAMES: [Frame, string][] = [['whole', 'Whole'], ['square', 'Square'], ['tall', 'Tall'], ['wide', 'Wide']];
 const SIZES: [string, string][] = [['80', 'Small'], ['120', 'Medium'], ['160', 'Large']];
+const MAKING = 'Making the chart…';
 const OPENING = 'Opening the photo…';
 const BROKE = "The chart couldn't be made. Nothing was lost.";
 const MISSED = 'The main subject is hardly in this frame, so the background is still in the chart. Go back and frame the subject to leave the background bare.';
@@ -75,7 +76,7 @@ export default function New() {
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the key names everything the chart depends on
 
   // VoiceOver does not read a change on the page by itself (a live region is Android's).
-  const spoken = !key ? null : failed === key ? BROKE : made?.key === key ? (made.missed ? MISSED : 'The chart is ready.') : null;
+  const spoken = !key ? null : failed === key ? BROKE : made?.key === key ? (made.missed ? MISSED : 'The chart is ready.') : MAKING;
   useEffect(() => { if (spoken) AccessibilityInfo.announceForAccessibility(spoken); }, [spoken, key]);
 
   const choose = async () => {
@@ -118,10 +119,10 @@ export default function New() {
     const drag = Gesture.Pan().runOnJS(true).onChange((e) => nudge(e.changeX, e.changeY));
     const pinch = Gesture.Pinch().runOnJS(true).onChange((e) => zoomTo(at.zoom * e.scaleChange));
     return (
-      <Screen edges={['left', 'right', 'bottom']}>
-        <Body>Frame the part you want to stitch. Closer is better: small faces lose their features.</Body>
+      // The photo is held above the scrolling part, so a drag up or down always moves the photo and never the page.
+      <Screen edges={['left', 'right', 'bottom']} held={
         <GestureDetector gesture={Gesture.Simultaneous(drag, pinch)}>
-          <View style={{ width, height, alignSelf: 'center' }} testID="frame" accessible accessibilityRole="adjustable" accessibilityLabel="Your photo in its frame"
+          <View style={{ width, height, alignSelf: 'center', marginTop: 8 }} testID="frame" accessible accessibilityRole="adjustable" accessibilityLabel="Your photo in its frame"
             accessibilityActions={[{ name: 'increment', label: 'Closer' }, { name: 'decrement', label: 'Further away' }]}
             onAccessibilityAction={(e) => zoomTo(at.zoom * (e.nativeEvent.actionName === 'increment' ? 1.25 : 0.8))}>
             <Canvas style={{ width, height }}>
@@ -131,6 +132,8 @@ export default function New() {
             </Canvas>
           </View>
         </GestureDetector>
+      }>
+        <Body>Frame the part you want to stitch. Closer is better: small faces lose their features.</Body>
         <Segmented options={FRAMES} value={frame} onChange={setFrame} />
         <Pair>
           <Button label="Closer" kind="quiet" disabled={at.zoom >= 6} onPress={() => zoomTo(at.zoom * 1.25)} />
@@ -161,7 +164,7 @@ export default function New() {
         </>
       ) : !ready ? (
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', minHeight: 48 }} accessibilityLiveRegion="polite">
-          <ActivityIndicator color={c.accent} /><Body>Making the chart…</Body>
+          <ActivityIndicator color={c.accent} /><Body>{MAKING}</Body>
         </View>
       ) : (
         <Body style={{ textAlign: 'center' }}>{`${pattern!.w} by ${pattern!.h} stitches, ${pattern!.threads.length} threads. About ${s!.wide.toFixed(1)} by ${s!.high.toFixed(1)} inches on 14-count fabric.`}</Body>

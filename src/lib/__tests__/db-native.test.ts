@@ -1,7 +1,7 @@
 // The phone's own storage on a real SQLite: saved, read back, a damaged row set aside once, a failed restore undone.
 /* eslint-disable @typescript-eslint/no-require-imports -- a fresh copy of the module per launch */
 import { noneDone, type Pattern } from '../model';
-const mockDb = new (require('node:sqlite').DatabaseSync)(':memory:');
+let mockDb = new (require('node:sqlite').DatabaseSync)(':memory:');
 const mockFail = { on: '' };
 jest.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
@@ -88,4 +88,33 @@ test('43eg: a second damaged copy never replaces the first, and both go when the
   expect(b.setAside()).toBe(2); // one pattern and its progress, however many copies
   b.remove('pattern', 'pattern1'); b.remove('done', 'pattern1');
   expect(mockDb.prepare('SELECT count(*) AS n FROM item').get().n).toBe(0);
+});
+
+test('41g: progress that is missing altogether is said once, and the pattern still opens', () => {
+  mockDb.exec('DELETE FROM item');
+  const a = launch(); a.loadAll(); save(a, 'pattern1');
+  mockDb.exec("DELETE FROM item WHERE kind = 'done'");
+  const b = launch();
+  expect(b.loadAll().done).toEqual({ pattern1: none });
+  expect(b.loadProblem()).toBe(1);
+  const c = launch(); c.loadAll();
+  expect(c.loadProblem()).toBe(0);
+});
+
+test('42p/43x: what was deleted cannot be read out of the file', () => {
+  const { mkdtempSync, readdirSync, readFileSync, rmSync } = require('fs');
+  const { join } = require('path');
+  const dir = mkdtempSync(join(require('os').tmpdir(), 'stitchgrain-'));
+  const memory = mockDb;
+  const d = new (require('node:sqlite').DatabaseSync)(join(dir, 'x.db'));
+  mockDb = d;
+  try {
+    const a = launch(); a.loadAll();
+    const secret = { ...make('pattern1'), name: 'Grandma Edith', cells: 'QZ'.repeat(50) };
+    a.batch(() => { a.put('pattern', 'pattern1', secret); a.put('done', 'pattern1', none); });
+    const raw = () => readdirSync(dir).map((f: string) => readFileSync(join(dir, f), 'latin1')).join('');
+    expect(raw()).toContain('Grandma Edith');
+    a.batch(() => { a.remove('pattern', 'pattern1'); a.remove('done', 'pattern1'); });
+    expect(raw()).not.toMatch(/Grandma Edith|QZQZ/);
+  } finally { mockDb = memory; d.close(); rmSync(dir, { recursive: true, force: true }); }
 });

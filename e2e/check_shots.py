@@ -70,5 +70,27 @@ def main():
     print('Every expected screen was drawn.')
 
 
+
+def selftest():
+    """A plain screen must be below the floor, and a screen of text, or text at only one end of it, above."""
+    from PIL import ImageDraw
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        for name, tops, want in [('plain', [], False), ('text', range(60, 1800, 70), True), ('top', range(60, 400, 40), True), ('foot', range(1500, 1850, 40), True)]:
+            im = Image.new('RGB', (900, 1950), (221, 226, 238))
+            for y in tops:
+                ImageDraw.Draw(im).rectangle((60, y, 700, y + 20), fill=(20, 30, 40))
+            im.save(f'{t}/{name}.png')
+            if (ink(f'{t}/{name}.png') >= FLOOR) != want:
+                sys.exit(f'check_shots misjudged the sample "{name}"')
+        bands = Image.new('RGB', (900, 1950))
+        for x in range(900):
+            bands.paste((x * 255 // 900, 90, 255 - x * 255 // 900), (x, 0, x + 1, 1950))
+        bands.save(f'{t}/bands.png')
+        if colours(f'{t}/plain.png') >= 6 or colours(f'{t}/bands.png') < 6:
+            sys.exit('check_shots misjudged the chart samples')
+    print('check_shots: self-test ok')
+
+
 if __name__ == '__main__':
-    main()
+    selftest() if sys.argv[1:] == ['--selftest'] else main()

@@ -152,6 +152,10 @@ stood() {
 # The rule on running a failed flow again is judged on hand-made cases first, ones that must not be repeated included.
 python3 "$HERE/retry_rule.py" --selftest || { echo "ROBOT RUN FAILED: retry_rule.py misjudged its samples"; exit 1; }
 
+# So are the two checkers that read the backup file and the screenshots (43ad).
+python3 "$HERE/check_backup.py" --selftest || { echo "ROBOT RUN FAILED: check_backup.py misjudged its samples"; exit 1; }
+python3 "$HERE/check_shots.py" --selftest || { echo "ROBOT RUN FAILED: check_shots.py misjudged its samples"; exit 1; }
+
 # The Mac closes the app between flows, never the robot's own close, which can take its driver down (43ge).
 close_app() {
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
@@ -172,7 +176,7 @@ for _ in $(seq 1 300); do kill -0 "$WARM" 2>/dev/null || break; sleep 1; done
 if kill -0 "$WARM" 2>/dev/null; then kill "$WARM" 2>/dev/null; echo "Robot warm-up: gave up after 5 minutes"; else echo "Robot warm-up: done"; fi
 
 # The flows, in order (APP-CHECKLIST 43ag): every one must exist and run, and a flow file not in this list fails.
-FLOWS="01-make-pattern 02-mark 03-threads 04-settings"
+FLOWS="01-make-pattern 02-mark 03-threads 04-settings 05-delete-cancel 06-delete"
 FAILED=0
 for X in "$HERE"/flows/*.yaml; do
   case " $FLOWS " in *" $(basename "$X" .yaml) "*) ;; *) echo "FAILED: flow $(basename "$X") is not in the list in run.sh"; FAILED=1 ;; esac
@@ -253,6 +257,11 @@ for F in $FLOWS; do
       check_rows "has the same pattern to the letter" "$PATTERN" "$PATTERN_SQL" || FAILED=1
       check_rows "has the same marks" "$DONE" "$DONE_SQL" || FAILED=1
       python3 "$HERE/check_backup.py" "$(container)/Library/Caches/shares" "$(db)" || FAILED=1 ;;
+    05-*)
+      check_rows "has the same pattern to the letter after Cancel" "$PATTERN" "$PATTERN_SQL" || FAILED=1
+      check_rows "has the same marks after Cancel" "$DONE" "$DONE_SQL" || FAILED=1 ;;
+    06-*)
+      check_rows "holds no pattern, marks or set-aside copy after Delete" "0;" "select count(*) from item where kind != 'setting'" || FAILED=1 ;;
   esac
 done
 

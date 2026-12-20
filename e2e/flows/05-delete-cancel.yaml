@@ -1,0 +1,33 @@
+# Delete, then Cancel: nothing may change. run.sh compares the pattern and its marks in the database to the letter.
+appId: app.stitchgrain
+name: Delete, then Cancel
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Your patterns"
+    timeout: 120000
+- waitForAnimationToEnd
+- tapOn: "My pattern two.*"
+- extendedWaitUntil:
+    visible: "Threads"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Threads"
+- extendedWaitUntil:
+    visible: ".*DMC threads, about.*"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Delete this pattern"
+    direction: DOWN
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn: "Delete this pattern"
+- extendedWaitUntil:
+    visible: "Delete My pattern two?"
+    timeout: 10000
+- takeScreenshot: 15-delete
+- tapOn: "Cancel"
+- waitForAnimationToEnd
+- assertNotVisible: "Delete My pattern two?"
+- assertVisible: "Delete this pattern"

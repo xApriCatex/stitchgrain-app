@@ -122,8 +122,12 @@ export function checkData(raw: Raw): { data: Data; bad: { list: keyof Data; id: 
     if (p && okDone(p, v)) data.done[id] = mark(p, noneDone(p), [...p.cells].flatMap((_, i) => (isDone(v, i) ? [i] : [])), true);
     else bad.push({ list: 'done', id });
   }
-  // A pattern whose progress is missing or damaged is still a pattern.
-  for (const p of Object.values(data.patterns)) data.done[p.id] ??= noneDone(p);
+  // A pattern whose progress is missing or damaged is still a pattern. The two are always saved together, so missing
+  // progress is a loss and is said like a damaged one.
+  for (const p of Object.values(data.patterns)) {
+    if (!data.done[p.id] && !Object.hasOwn(obj(raw.done), p.id)) bad.push({ list: 'done', id: p.id });
+    data.done[p.id] ??= noneDone(p);
+  }
   const s = obj(raw.settings);
   for (const [id, v] of Object.entries(s)) {
     if (id === 'onboarded' && typeof v === 'boolean') data.settings.onboarded = v; else bad.push({ list: 'settings', id });

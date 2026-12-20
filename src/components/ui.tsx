@@ -1,7 +1,7 @@
 // Shared building blocks. Text grows with the phone's text size (Dynamic Type); buttons grow with it.
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
-  Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, type TextInputProps, type TextProps, useWindowDimensions, View,
+  FlatList, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, type TextInputProps, type TextProps, useWindowDimensions, View,
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,7 +17,6 @@ export function useBigText() {
   return fontScale >= 1.35;
 }
 
-/** Headings stop growing at this multiple so a word still fits on a line; body text and buttons grow fully. */
 /** A clock that only goes forward (the phone's own can be set back), redrawn every `ms`. Screens must not read a clock while drawing. */
 export function useClock(ms: number): number {
   const [now, setNow] = useState(() => performance.now());
@@ -28,16 +27,29 @@ export function useClock(ms: number): number {
   return now;
 }
 
+/** Headings stop growing at this multiple so a word still fits on a line; body text and buttons grow fully. */
 export const HEADING_MAX = 1.6;
 
-export function Screen({ children, edges = ['top', 'left', 'right'], footer }: {
-  children: ReactNode; edges?: ('top' | 'left' | 'right' | 'bottom')[]; footer?: ReactNode;
+export function Screen({ children, edges = ['top', 'left', 'right'], footer, held }: {
+  /** Stays put above the scrolling part, for something moved by dragging it. */ held?: ReactNode; children: ReactNode; edges?: ('top' | 'left' | 'right' | 'bottom')[]; footer?: ReactNode;
 }) {
   const st = useSt();
   return (
     <SafeAreaView style={st.screen} edges={edges}>
+      {held}
       <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets contentContainerStyle={[st.scroll, footer ? { paddingBottom: 24 } : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       {footer}
+    </SafeAreaView>
+  );
+}
+
+/** A page that is one long list: only the rows near the screen are drawn. */
+export function ListScreen<T>({ data, keyOf, row, head, foot }: { data: T[]; keyOf: (t: T) => string; row: (t: T) => ReactElement; head: ReactElement; foot: ReactElement }) {
+  const st = useSt();
+  return (
+    <SafeAreaView style={st.screen} edges={['top', 'left', 'right']}>
+      <FlatList data={data} keyExtractor={keyOf} renderItem={({ item }) => row(item)} ListHeaderComponent={head} ListFooterComponent={foot}
+        initialNumToRender={2} maxToRenderPerBatch={2} windowSize={5} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={st.scroll} />
     </SafeAreaView>
   );
 }

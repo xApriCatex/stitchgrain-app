@@ -15,8 +15,7 @@ export function readBackup(text: string): { next: Data; patterns: number } {
   if ((b.version as number) > 1) throw new Error('This backup was made by a newer Stitchgrain. Update Stitchgrain from the App Store, then restore it again.');
   for (const k of ['patterns', 'done', 'settings']) if (!b[k] || typeof b[k] !== 'object' || Array.isArray(b[k])) throw new Error(NOT_A_BACKUP);
   const { data, bad } = checkData(b);
-  const lost = Object.keys(b.patterns as object).filter((id) => !Object.hasOwn(b.done as object, id)).length;
-  const n = bad.length + lost;
+  const n = bad.length;
   if (n) throw new Error(`This backup is damaged: ${n} ${n === 1 ? 'entry' : 'entries'} in it can't be read. Nothing was changed.`);
   return { next: { ...data, settings: { ...data.settings, onboarded: true } }, patterns: Object.keys(data.patterns).length };
 }

@@ -1,6 +1,7 @@
 // The chart as a PDF through the phone's own printing, then the share sheet. Pro is asked again just before it opens.
 import { File } from 'expo-file-system';
 import * as Print from 'expo-print';
+import { AppState } from 'react-native';
 
 import type { Pattern } from './model';
 import { chartHtml } from './pdf';
@@ -27,6 +28,14 @@ export function fileName(name: string) {
   return `${/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n) ? `${n} pattern` : n}.pdf`;
 }
 
+/** Resolves when the app is the one on screen: a share sheet opened behind another app is never seen. */
+function inFront(): Promise<void> {
+  if (AppState.currentState === 'active') return Promise.resolve();
+  return new Promise((go) => {
+    const s = AppState.addEventListener('change', (v) => { if (v === 'active') { s.remove(); go(); } });
+  });
+}
+
 /** `same` is asked once the PDF is ready: the pattern must still be the one it was made from. `opening`: the sheet goes up. */
 export async function sharePdf(p: Pattern, same: () => boolean, opening?: () => void) {
   if (!isPro()) throw new Error(NEEDS_PRO.pdf);
@@ -41,6 +50,7 @@ export async function sharePdf(p: Pattern, same: () => boolean, opening?: () => 
     const bytes = await limited(() => f.bytes(), null, 15_000);
     if (!bytes) throw new Error(SLOW);
     if (!bytes.length) throw new Error('The PDF came out empty. Try again.');
+    await inFront();
     if (!isPro()) throw new Error(NEEDS_PRO.pdf);
     if (!same()) throw new Error(CHANGED);
     await shareBytes(bytes, fileName(p.name), 'application/pdf', 'com.adobe.pdf', opening);

@@ -7,8 +7,9 @@
       "testPathIgnorePatterns": [
         "/node_modules/",
         "checklist\\.test",
-        "icons\\.test",
         "nested-buttons\\.test",
+        "sweep-.*\\.test",
+        "flows\\.test",
         "scale\\.test"
       ],
       "testTimeout": 30000
@@ -17,9 +18,9 @@
   "mutate": [
     "src/lib/model.ts",
     "src/lib/backup.ts",
-    "src/lib/garden.ts",
     "src/lib/dates.ts",
-    "src/lib/frost.ts"
+    "src/lib/pdf.ts",
+    "src/lib/store.ts"
   ],
   "coverageAnalysis": "off",
   "reporters": [
@@ -32,6 +33,6 @@
   "tempDirName": ".stryker-tmp",
   "concurrency": 3,
   "timeoutMS": 20000,
-  "_comment": "checklist, icons and nested-buttons tests read the source text, which Stryker rewrites; they guard rules, not behaviour, so they are left out of mutation runs only. scale.test times real work in ms; instrumented code is slower, so it is left out of mutation runs only (it runs in the normal suite).",
+  "_comment": "checklist, sweep, flows and nested-buttons tests read the source text, which Stryker rewrites; they guard rules, not behaviour, so they are left out of mutation runs only. scale.test times real work in ms; instrumented code is slower, so it is left out of mutation runs only (it runs in the normal suite).",
   "dryRunTimeoutMinutes": 20
 }

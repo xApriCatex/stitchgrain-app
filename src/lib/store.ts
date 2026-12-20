@@ -49,7 +49,7 @@ export const onChange = (l: () => void) => subscribe(l);
 export const useData = (): Data => useSyncExternalStore(subscribe, () => data, () => data);
 export const getData = (): Data => data;
 /** True while the saved patterns could not be read. */
-export const unreadable = () => readFailed;
+export const unreadable = () => readFailed; // for taps; a page being drawn reads useNotices().readFailed, which redraws it
 
 type Notice = { flash: { text: string; at: number } | null; problem: number; readFailed: boolean };
 let notice: Notice = { flash: null, problem: readFailed ? 0 : db.loadProblem(), readFailed };
@@ -116,7 +116,7 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
 
 let eras = 0;
 /** Goes up when a restore replaces everything, so a screen still open on the old patterns starts afresh. */
-export const era = () => eras;
+export const useEra = () => useSyncExternalStore(subscribe, () => eras, () => eras);
 
 /** Restoring a backup: everything replaced in one step. Patterns past the free one are kept and stay usable. */
 export function replaceAll(next: Data) {

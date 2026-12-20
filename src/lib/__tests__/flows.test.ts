@@ -13,6 +13,8 @@ test.each(flows)('%s names the app and leaves closing it to the Mac', f => {
   expect(t).not.toMatch(/clearState/);
   expect((t.match(/^- launchApp:\n {4}stopApp: false$/gm) ?? []).length).toBe(1);
   expect(t).not.toMatch(/\t/);
+  // check_shots.py finds each screenshot by this exact spelling: one written another way would never be checked (43ax).
+  expect((t.match(/takeScreenshot/g) ?? []).length).toBe((t.match(/^- takeScreenshot: [\w-]+$/gm) ?? []).length);
 });
 
 test('run.sh runs every flow, in order', () => {

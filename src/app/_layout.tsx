@@ -32,7 +32,8 @@ export default function RootLayout() {
       <StatusBar style={c.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="new" options={{ ...pushed, title: 'New pattern' }} />
+        {/* The photo is dragged sideways to frame it: only a swipe from the very edge may go back (iOS 26 takes one anywhere). */}
+        <Stack.Screen name="new" options={{ ...pushed, title: 'New pattern', fullScreenGestureEnabled: false }} />
         <Stack.Screen name="pattern/[id]" options={{ ...pushed, title: '', gestureEnabled: false }} />
         <Stack.Screen name="threads/[id]" options={{ ...pushed, title: 'Threads' }} />
         <Stack.Screen name="settings" options={{ ...pushed, title: 'Settings' }} />

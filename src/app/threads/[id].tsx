@@ -1,27 +1,27 @@
 // Threads: what to buy, swapping one for another, the fabric, printing, renaming and deleting.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
 import { confirm, notify } from '@/components/confirm';
 import { Gone } from '@/components/gone';
 import { Swatch } from '@/components/swatch';
-import { Body, Button, Chip, Chips, Field, Group, H2, Muted, Screen } from '@/components/ui';
+import { Body, Button, Chip, Chips, Field, Group, H2, Muted, Screen, useBigText } from '@/components/ui';
 import { apart, toLab } from '@/lib/chart';
 import { DMC } from '@/lib/dmc';
-import { COUNTS, type Pattern, size, skeins, tally, THREAD } from '@/lib/model';
+import { COUNTS, type Pattern, size, skeins, tally, THREAD, tidyName } from '@/lib/model';
 import { sharePdf } from '@/lib/print';
 import { usePro } from '@/lib/pro';
-import { era, getData, removePattern, rename, setCount, setFlash, swapThread, useData } from '@/lib/store';
+import { getData, removePattern, rename, setCount, setFlash, swapThread, useData, useEra } from '@/lib/store';
 import { F, NUM, S, themed, useC } from '@/theme';
 
 export default function Threads() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const d = useData();
+  const d = useData(), era = useEra();
   const p = typeof id === 'string' && Object.hasOwn(d.patterns, id) ? d.patterns[id] : null;
   if (!p) return <Gone />;
-  return <List key={`${p.id}:${era()}`} p={p} done={d.done[p.id]} />;
+  return <List key={`${p.id}:${era}`} p={p} done={d.done[p.id]} />;
 }
 
 const LABS = toLab(DMC.flatMap((t) => [1, 3, 5].map((i) => parseInt(t.hex.slice(i, i + 2), 16))));
@@ -38,6 +38,8 @@ function List({ p, done }: { p: Pattern; done: string }) {
   const [name, setName] = useState(p.name);
   const [busy, setBusy] = useState(false);
   const job = useRef(0); // only the newest PDF may free the button
+  const here = useRef(true); // false once this page has been left: a PDF finished after that is not put in front of anything
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const list = useMemo(() => tally(p, done), [p, done]);
   const s = size(p), all = list.reduce((a, t) => a + skeins(t.total, p.count), 0);
 
@@ -48,7 +50,7 @@ function List({ p, done }: { p: Pattern; done: string }) {
     setBusy(true);
     // The chart on paper must be the chart in the app: one changed or deleted meanwhile is not handed over. The button works
     // again as soon as the share sheet is up, so a sheet that never answers cannot lock it.
-    try { await sharePdf(p, () => getData().patterns[p.id] === p, free); } catch (e) { notify("Couldn't make the PDF", (e as Error).message); }
+    try { await sharePdf(p, () => here.current && getData().patterns[p.id] === p, free); } catch (e) { if (here.current) notify("Couldn't make the PDF", (e as Error).message); }
     free();
   };
   const remove = async () => {
@@ -74,7 +76,7 @@ function List({ p, done }: { p: Pattern; done: string }) {
       </Group>
 
       <H2>Fabric</H2>
-      <Chips>{COUNTS.map((n) => <Chip key={n} label={`${n} count`} on={p.count === n} onPress={() => { attempt(() => setCount(p.id, n)); }} />)}</Chips>
+      <Chips>{COUNTS.map((n) => <Chip key={n} label={`${n} count`} on={p.count === n} onPress={() => { if (n !== p.count && attempt(() => setCount(p.id, n))) setFlash(`Fabric saved: ${n} count.`); }} />)}</Chips>
       <Muted>{`Finished size about ${s.wide.toFixed(1)} by ${s.high.toFixed(1)} inches (${(s.wide * 2.54).toFixed(0)} by ${(s.high * 2.54).toFixed(0)} cm). Leave about 3 inches of fabric on every side.`}</Muted>
 
       <H2>Print</H2>
@@ -83,7 +85,12 @@ function List({ p, done }: { p: Pattern; done: string }) {
 
       <H2>Name</H2>
       <Field value={name} onChangeText={setName} maxLength={60} accessibilityLabel="Name of the pattern" returnKeyType="done"
-        onEndEditing={() => { if (!attempt(() => rename(p.id, name), "Couldn't rename")) setName(p.name); }} />
+        onEndEditing={() => { 
+          const tidy = tidyName(name);
+          if (!attempt(() => rename(p.id, name), "Couldn't rename")) { setName(p.name); return; }
+          setName(tidy); // as it was saved
+          if (tidy !== p.name) setFlash(`Name saved: ${tidy}.`);
+        }} />
       <Button label="Delete this pattern" kind="danger" onPress={() => { void remove(); }} />
     </Screen>
   );
@@ -94,6 +101,7 @@ function ThreadRow({ code, place, total, left, buy, open, onPress, onSwap, inUse
 }) {
   const st = useSt();
   const c = useC();
+  const big = useBigText(); // at the largest text the skeins go under the name, not beside it
   const [find, setFind] = useState('');
   const t = THREAD.get(code)!;
   const q = find.trim().toLowerCase();
@@ -106,8 +114,9 @@ function ThreadRow({ code, place, total, left, buy, open, onPress, onSwap, inUse
         <View style={{ flex: 1 }}>
           <Text style={st.name}>{code} {t.name}</Text>
           <Text style={st.sub}>{`${total.toLocaleString()} stitches${left === total ? '' : left ? `, ${left.toLocaleString()} left` : ', done'}`}</Text>
+          {big ? <Text style={st.buy}>{buy} {buy === 1 ? 'skein' : 'skeins'}</Text> : null}
         </View>
-        <Text style={st.buy}>{buy} {buy === 1 ? 'skein' : 'skeins'}</Text>
+        {big ? null : <Text style={st.buy}>{buy} {buy === 1 ? 'skein' : 'skeins'}</Text>}
       </Pressable>
       {open ? (
         <View style={{ padding: S.m, paddingTop: 0, gap: 8 }}>
@@ -116,8 +125,10 @@ function ThreadRow({ code, place, total, left, buy, open, onPress, onSwap, inUse
           {choices.map((x) => (
             <Pressable key={x.code} onPress={() => onSwap(x.code)} accessibilityRole="button" accessibilityLabel={`Use DMC ${x.code}, ${x.name}`} style={({ pressed }) => [st.choice, pressed && { opacity: 0.7 }]}>
               <Swatch code={x.code} size={32} />
-              <Text style={[st.name, { flex: 1 }]}>{x.code} {x.name}</Text>
-              {inUse.includes(x.code) ? <Text style={st.sub}>In this pattern</Text> : null}
+              <View style={{ flex: 1 }}>
+                <Text style={st.name}>{x.code} {x.name}</Text>
+                {inUse.includes(x.code) ? <Text style={st.sub}>In this pattern</Text> : null}
+              </View>
             </Pressable>
           ))}
           {choices.length ? null : <Muted>No DMC thread matches that.</Muted>}

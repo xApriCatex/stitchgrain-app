@@ -32,6 +32,17 @@ describe('43hf: what saved patterns and printed charts rely on never changes', (
   });
 });
 
+test('42u: no invisible characters in the app, its robot flows or its store text', () => {
+  const hidden = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\ufff9-\ufffb]/;
+  expect(hidden.test('a\u200bb')).toBe(true);
+  const flows = join(ROOT, 'e2e/flows');
+  expect([...all, ...readdirSync(flows).map(f => join(flows, f))].filter(f => hidden.test(text(f)))).toEqual([]);
+});
+
+test('29: a page being drawn never asks the store directly, which React may remember and never ask again', () => {
+  for (const f of all.filter(x => /^(app|components)\//.test(short(x)))) expect([short(f), /\{unreadable\(\)|if \(unreadable\(\)\) return <|\bera\(\)/.test(text(f))]).toEqual([short(f), false]);
+});
+
 test('43di: only the store touches the database', () => {
   const users = all.filter(f => /from '(@\/lib|\.)\/db(\.native)?'/.test(text(f))).map(short);
   expect(users).toEqual(['lib/store.ts']);

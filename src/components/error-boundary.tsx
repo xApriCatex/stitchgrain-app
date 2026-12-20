@@ -15,7 +15,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => { console.warn('screen failed', error); }, [error]);
   return (
     <ScrollView style={st.page} contentContainerStyle={st.body}>
-      <Text style={st.title} accessibilityRole="header">Stitchgrain couldn&apos;t show this screen</Text>
+      <Text style={st.title} accessibilityRole="header" maxFontSizeMultiplier={1.6}>Stitchgrain couldn&apos;t show this screen</Text>
       <Text style={st.text}>Try again. If it happens again, close Stitchgrain fully and open it again.</Text>
       <Pressable onPress={() => void retry()} accessibilityRole="button" accessibilityLabel="Try again" style={({ pressed }) => [st.button, pressed && st.pressed]}>
         <Text style={st.buttonText}>Try again</Text>

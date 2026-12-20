@@ -61,8 +61,11 @@ export function loadAll(): Data {
   }
   // Checked together: progress only makes sense beside its pattern.
   const { data, bad } = checkData(raw);
-  for (const b of bad) damaged.push(from.get(`${b.list}:${b.id}`)!);
-  problem = damaged.length;
+  const gone: string[] = []; // patterns whose progress row is not there at all
+  for (const b of bad) { const r = from.get(`${b.list}:${b.id}`); if (r) damaged.push(r); else gone.push(b.id); }
+  problem = damaged.length + gone.length;
+  // Said once: an empty row is written, so the next start finds one.
+  try { if (gone.length) tx(() => gone.forEach((id) => put('done', id, data.done[id]))); } catch (e) { console.warn('empty progress', e); }
   stuck = [];
   // Each damaged copy gets a name of its own, so a second one never replaces the first (43eg).
   // Set aside once, still in the file: the notice is shown this time and not at every launch after it (43ec).

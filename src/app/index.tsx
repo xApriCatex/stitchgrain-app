@@ -4,34 +4,38 @@ import { useCallback, useMemo } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { Finished } from '@/components/finished';
-import { Body, Button, Card, H2, Muted, Screen, Title, useTap } from '@/components/ui';
+import { Body, Button, Card, H2, ListScreen, Muted, Screen, Title, useTap } from '@/components/ui';
 import { type Pattern, tally } from '@/lib/model';
 import { usePro } from '@/lib/pro';
 import { askAfterKeeping } from '@/lib/rate';
-import { CANT_OPEN, canKeepMore, listed, retryRead, unreadable, useData } from '@/lib/store';
+import { CANT_OPEN, canKeepMore, listed, retryRead, useData, useNotices } from '@/lib/store';
+import { S } from '@/theme';
 
 export default function Home() {
   const d = useData();
   const { pro } = usePro();
+  const { readFailed } = useNotices();
   // Back on the list after keeping the first pattern: a moment for the page to settle, then Apple's own rating question.
   useFocusEffect(useCallback(() => {
     let here = true;
     const t = setTimeout(() => { void askAfterKeeping(() => here); }, 800);
     return () => { here = false; clearTimeout(t); };
   }, []));
-  if (unreadable()) return <Screen><Title>Couldn&apos;t open your patterns</Title><Body>{CANT_OPEN}</Body><Button label="Try again" big onPress={() => { retryRead(); }} /></Screen>;
+  if (readFailed) return <Screen><Title>Couldn&apos;t open your patterns</Title><Body>{CANT_OPEN}</Body><Button label="Try again" big onPress={() => { retryRead(); }} /></Screen>;
   if (!d.settings.onboarded) return <Redirect href="/welcome" />;
   const all = listed(d);
   const make = () => router.push('/new');
   return (
-    <Screen>
-      <Title>{all.length ? 'Your patterns' : 'No patterns yet'}</Title>
-      {all.length ? null : <Body>Choose a photo and Stitchgrain turns it into a cross-stitch chart, with the threads to buy.</Body>}
-      {all.map((p) => <PatternCard key={p.id} p={p} done={d.done[p.id]} />)}
+    <ListScreen data={all} keyOf={(p) => p.id} row={(p) => <PatternCard p={p} done={d.done[p.id]} />}
+      head={<View style={{ gap: S.m }}>
+        <Title>{all.length ? 'Your patterns' : 'No patterns yet'}</Title>
+        {all.length ? null : <Body>Choose a photo and Stitchgrain turns it into a cross-stitch chart, with the threads to buy.</Body>}
+      </View>}
+      foot={<View style={{ gap: S.m }}>
       <Button label={all.length ? 'New pattern' : 'Choose a photo'} big={!all.length} kind={all.length ? 'quiet' : 'primary'} onPress={make} />
       {all.length && !canKeepMore(d, pro) ? <Muted>One pattern at a time is free. Stitchgrain Pro keeps as many as you like.</Muted> : null}
       <Button label="Settings" kind="quiet" onPress={() => router.push('/settings')} />
-    </Screen>
+      </View>} />
   );
 }
 
