@@ -1,6 +1,6 @@
 // Threads: what to buy, swapping one for another, the fabric, printing, renaming and deleting.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
