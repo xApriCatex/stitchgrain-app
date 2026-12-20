@@ -1,0 +1,37 @@
+# Settings, the privacy page and the backup's share sheet. Nothing is bought.
+appId: app.stitchgrain
+name: Settings and backup
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Your patterns"
+    timeout: 120000
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Save a backup"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 12-settings
+- tapOn: "Privacy policy.*"
+- extendedWaitUntil:
+    visible: "Stitchgrain collects no data"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 13-privacy
+- tapOn: "Settings|Back"
+- extendedWaitUntil:
+    visible: "Save a backup"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Save a backup.*"
+- waitForAnimationToEnd:
+    timeout: 8000
+- assertNotVisible: "Couldn't.*"
+- takeScreenshot: 14-backup

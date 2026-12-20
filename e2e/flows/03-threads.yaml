@@ -1,0 +1,53 @@
+# The shopping list, a thread swapped for another found by its number, and the way to Pro for printing.
+appId: app.stitchgrain
+name: Threads, a swap and printing's price
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Your patterns"
+    timeout: 120000
+- waitForAnimationToEnd
+- tapOn: "My pattern.*"
+- extendedWaitUntil:
+    visible: "Threads"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Threads"
+- extendedWaitUntil:
+    visible: ".*DMC threads, about.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 08-threads
+- tapOn:
+    text: "DMC .*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Find a thread by number or name"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Find a thread by number or name"
+- inputText: "3843"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Use DMC 3843.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 09-swap
+- tapOn: "Use DMC 3843.*"
+- extendedWaitUntil:
+    visible: "DMC 3843.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Save or print the PDF"
+    direction: DOWN
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 10-fabric-print
+- tapOn: "Save or print the PDF"
+- extendedWaitUntil:
+    visible: "What Pro adds"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 11-pro

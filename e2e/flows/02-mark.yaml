@@ -1,0 +1,31 @@
+# Marks stitches by touch: a tap, then a drawn line, and takes the tap back. The app opens on the list, as after any restart.
+# run.sh then checks the marks in the database.
+appId: app.stitchgrain
+name: Stitches are marked by finger
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Your patterns"
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 06-home
+- tapOn: "My pattern.*"
+- extendedWaitUntil:
+    visible: "Mark stitches"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Mark stitches"
+- doubleTapOn:
+    point: 50%,30%
+    delay: 900
+- waitForAnimationToEnd
+- swipe:
+    start: 25%,35%
+    end: 75%,45%
+    duration: 900
+- waitForAnimationToEnd
+- takeScreenshot: 07-marked
+- assertVisible:
+    text: "Undo"
+    enabled: true

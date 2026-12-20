@@ -1,0 +1,83 @@
+// One photo, chosen by the person, turned upright and read as pixels. It is never uploaded and never kept.
+import { AlphaType, ColorType, FilterMode, MipmapMode, Skia, type SkImage } from '@shopify/react-native-skia';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+
+import { CutOut } from '../../modules/cut-out';
+import type { Picture } from './chart';
+
+export const PHOTO_FAILED = "That photo couldn't be opened. Nothing was changed. Try another, or save a fresh copy of it to Photos first.";
+const LONGEST = 1600;
+
+/** `uri` is the app's own temporary copy, which the cut-out reads. */
+export type Photo = { img: SkImage; uri: string };
+
+let picking = false;
+/** The phone's own picker; null when cancelled. One at a time. */
+export async function pickPhoto(): Promise<Photo | null> {
+  if (picking) return null;
+  picking = true;
+  try {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, exif: false });
+    const a = r.canceled ? null : r.assets?.[0];
+    return a ? await openPhoto(a.uri, a.width, a.height) : null;
+  } catch (e) {
+    console.warn('photo', e);
+    throw new Error(PHOTO_FAILED);
+  } finally { picking = false; }
+}
+
+export async function openPhoto(uri: string, w: number, h: number): Promise<Photo> {
+  // Saved afresh: sideways photos come out upright, and every format comes out as one Skia can read.
+  const job = ImageManipulator.manipulate(uri);
+  if (Math.max(w, h) > LONGEST || !w || !h) job.resize(w >= h ? { width: LONGEST } : { height: LONGEST });
+  const out = await (await job.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
+  const img = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(out.uri));
+  if (!img) throw new Error('unreadable');
+  return { img, uri: out.uri };
+}
+
+export type Crop = { x: number; y: number; w: number; h: number };
+
+/** Part of a picture at w by h, each pixel the average of k by k, so fine detail does not turn to speckle. */
+function sample(img: SkImage, crop: Crop, w: number, h: number, k: number): Uint8Array {
+  const W = w * k, H = h * k, s = Skia.Surface.Make(W, H);
+  if (!s) throw new Error(PHOTO_FAILED);
+  const c = s.getCanvas();
+  c.clear(Skia.Color('white'));
+  c.scale(W / crop.w, H / crop.h);
+  c.translate(-crop.x, -crop.y);
+  c.drawImageOptions(img, 0, 0, FilterMode.Linear, MipmapMode.None);
+  s.flush();
+  const px = s.makeImageSnapshot().readPixels(0, 0, { width: W, height: H, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul });
+  if (!px) throw new Error(PHOTO_FAILED);
+  const out = new Uint8Array(w * h * 3), n = k * k;
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++) for (let j = 0; j < 3; j++) {
+    let a = 0;
+    for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) a += px[((y * k + v) * W + x * k + u) * 4 + j];
+    out[o++] = Math.round(a / n);
+  }
+  return out;
+}
+
+/** The chosen part of the photo at four pixels a stitch each way, which is plenty for the chart to average. */
+export function pixels(img: SkImage, crop: Crop, wide: number): Picture {
+  const w = wide * 4, h = Math.max(4, Math.round((w * crop.h) / crop.w));
+  return { w, h, rgb: sample(img, crop, w, h, 2) };
+}
+
+/** Which stitches belong to the subject: one value a stitch, for the same part of the photo. Null when that is almost none of them. */
+export function stitchesIn(mask: SkImage, crop: Crop, p: Picture, wide: number): Uint8Array | null {
+  const h = Math.max(1, Math.round((wide * p.h) / p.w)), g = sample(mask, crop, wide, h, 4), out = new Uint8Array(wide * h);
+  let n = 0;
+  for (let i = 0; i < out.length; i++) if (g[i * 3] > 127) { out[i] = 1; n++; }
+  return n > out.length * 0.03 ? out : null;
+}
+
+/** The main subject, found on the phone by Apple's own cut-out (iOS 17 and later); null when there is none to find. */
+export async function subjectOf(p: Photo): Promise<SkImage | null> {
+  try {
+    const b64 = await CutOut?.subject(p.uri);
+    return b64 ? Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(b64)) : null;
+  } catch (e) { console.warn('cut-out', e); return null; } // the chart simply keeps its background
+}

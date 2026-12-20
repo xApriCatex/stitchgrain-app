@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "Stitchgrain",
+    "slug": "stitchgrain",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "stitchgrain",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/images/icon.png",
+      "supportsTablet": false,
+      "bundleIdentifier": "app.stitchgrain",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#dfe4ee",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "app.stitchgrain"
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#dfe4ee",
+          "dark": {
+            "backgroundColor": "#11141d"
+          }
+        }
+      ],
+      "expo-sqlite",
+      "expo-sharing",
+      "expo-iap",
+      "expo-secure-store",
+      "expo-status-bar",
+      ["expo-image-picker", { "photosPermission": false, "cameraPermission": false, "microphonePermission": false }]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

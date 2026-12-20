@@ -1,0 +1,10 @@
+{
+  "name": "cut-out",
+  "version": "1.0.0",
+  "description": "Finds the main subject of a photo, on the phone",
+  "license": "UNLICENSED",
+  "author": "Stitchgrain",
+  "homepage": "https://xapricatex.github.io/stitchgrain/",
+  "main": "index.ts",
+  "private": true
+}

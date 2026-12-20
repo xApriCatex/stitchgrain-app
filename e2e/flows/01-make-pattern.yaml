@@ -1,0 +1,52 @@
+# First launch from nothing: the welcome, a photo from the phone's own picker, the chart, and the pattern kept.
+# run.sh then checks the app's own database holds it, with real DMC threads.
+appId: app.stitchgrain
+name: A photo becomes a kept pattern
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Stitch your own photo.*"
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 01-welcome
+- scrollUntilVisible:
+    element: "Choose a photo"
+    direction: DOWN
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn: "Choose a photo"
+- extendedWaitUntil:
+    visible: "Start with a photo"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 02-start
+- tapOn: "Choose a photo"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 02b-picker
+- tapOn:
+    text: "Photo, .*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Make the chart"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 03-frame
+- tapOn: "Make the chart"
+- extendedWaitUntil:
+    visible: ".* by .* stitches, .* threads.*"
+    timeout: 90000
+- waitForAnimationToEnd
+- takeScreenshot: 04-chart
+- scrollUntilVisible:
+    element: "Keep this pattern"
+    direction: DOWN
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn: "Keep this pattern"
+- extendedWaitUntil:
+    visible: ".*stitches left. Pinch to zoom.*"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 05-pattern
