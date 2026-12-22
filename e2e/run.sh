@@ -53,10 +53,11 @@ xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b | tail -2
 # Upgrade run (APP-CHECKLIST 43ez, 43gp; added by App Pipeline tools/add_upgrade_run.py): with E2E_OLD_APP set, the
 # version live on the store runs the flows before E2E_SWITCH_BEFORE, then the app under test is installed over it with
-# its data kept, as an App Store update does; after the first flow on the new build every row the old version saved
-# must be unchanged (check_kept_rows.py), and the rest of the flows run on the carried-over data.
+# its data kept, as an App Store update does. The new build is opened once and left alone, then every row the old version
+# saved, marks included, must be unchanged (check_kept_rows.py): the flow after that changes a thread and the name, so
+# comparing any later would blame the update for the robot's own edits (run 50990561019). The rest runs on the carried-over data.
 OLD_APP="${E2E_OLD_APP:-}"
-SWITCH_BEFORE="${E2E_SWITCH_BEFORE:-02-mark}"
+SWITCH_BEFORE="${E2E_SWITCH_BEFORE:-03-threads}"
 KEPT_IGNORE="${E2E_KEPT_IGNORE:-}"
 UPDATED=0; KEPT_CHECKED=0  # never taken from the caller's environment
 plistof() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist" 2>/dev/null; }
@@ -212,6 +213,12 @@ for F in $FLOWS; do
     [ "$NOW_V" = "$NEW_V" ] || { echo "FAILED: the installed version is '$NOW_V', not the new $NEW_V"; FAILED=1; break; }
     echo "Installed now: $NOW_V"
     UPDATED=1
+    xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null || { echo "FAILED: the new build did not open"; FAILED=1; break; }
+    sleep 40
+    pgrep -f "\.app/$NAME\$" >/dev/null || { echo "FAILED: the new build closed by itself on the old data"; FAILED=1; break; }
+    xcrun simctl io "$UDID" screenshot "$OUT/first-open-after-update.png" >/dev/null 2>&1 || true
+    kept_rows || { FAILED=1; break; }
+    KEPT_CHECKED=1
   fi
   FLOW="$HERE/flows/$F.yaml"
   echo "==== $F ===="
