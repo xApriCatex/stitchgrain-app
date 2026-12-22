@@ -47,6 +47,7 @@ export const batch = tx;
 let problem = 0;
 /** Damaged rows that couldn't be set aside (a full phone): still in their place, and still missing from a backup. */
 let stuck: { kind: string; id: string; json: string }[] = [];
+let missingMarks: string[] = [];
 /** How many stored rows couldn't be read when the app started (0 when all is well). */
 export const loadProblem = () => problem;
 
@@ -66,8 +67,14 @@ export function loadAll(): Data {
   // Marks set aside at an earlier start were reported then; only marks that vanished are news now.
   const known = new Set(d.getAllSync<{ was: string }>(`SELECT ${WAS} AS was FROM item b WHERE b.kind = 'bad:done'`).map(r => r.was));
   problem = damaged.length + gone.filter(id => !known.has(id)).length;
-  // Said once: an empty row is written, so the next start finds one.
-  try { if (gone.length) tx(() => gone.forEach((id) => put('done', id, data.done[id]))); } catch (e) { console.warn('empty progress', e); }
+  // Keep the omission in the same set as damaged marks. An empty replacement alone would hide it at backup.
+  missingMarks = [];
+  try {
+    if (gone.length) tx(() => gone.forEach(id => {
+      if (!known.has(id)) d.runSync("INSERT INTO item (kind, id, json) VALUES ('bad:done', ?, 'null')", id);
+      put('done', id, data.done[id]);
+    }));
+  } catch (e) { console.warn('empty progress', e); missingMarks = gone; }
   stuck = [];
   // Each damaged copy gets a name of its own, so a second one never replaces the first (43eg).
   // Set aside once, still in the file: the notice is shown this time and not at every launch after it (43ec).
@@ -85,6 +92,10 @@ const WAS = "substr(b.id, 1, instr(b.id || '~', '~') - 1)";
  * progress loadAll writes is not "saved again": marks count as back only once a stitch is marked. */
 export function setAside() {
   const d = open(), lost = new Set<string>(); // each item once, however many damaged copies of it there are
+  // A full phone may have refused the replacement and its marker.
+  for (const id of missingMarks) {
+    if (d.getFirstSync("SELECT id FROM item WHERE kind = 'pattern' AND id = ? EXCEPT SELECT id FROM item WHERE kind = 'done'", id)) lost.add(`bad:done ${id}`);
+  }
   for (const r of stuck) if (d.getFirstSync<{ json: string }>('SELECT json FROM item WHERE kind = ? AND id = ?', r.kind, r.id)?.json === r.json) lost.add(`bad:${r.kind} ${r.id}`);
   for (const r of d.getAllSync<{ was: string }>(`SELECT b.kind || ' ' || ${WAS} AS was FROM item b WHERE b.kind LIKE 'bad:%'
     AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = ${WAS}

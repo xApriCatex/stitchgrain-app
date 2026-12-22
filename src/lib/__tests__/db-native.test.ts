@@ -102,6 +102,18 @@ test('41g: progress that is missing altogether is said once, and the pattern sti
   expect(c.setAside()).toBe(1); // 43hs: the empty replacement is still missing the saved marks
 });
 
+test('43hs: missing marks count once even when the phone cannot save a replacement', () => {
+  mockDb.exec('DELETE FROM item');
+  const a = launch(); a.loadAll(); save(a, 'pattern1');
+  mockDb.exec("DELETE FROM item WHERE kind = 'done'");
+  const b = launch();
+  mockFail.on = 'pattern1';
+  try { expect(b.loadAll().done).toEqual({ pattern1: none }); } finally { mockFail.on = ''; }
+  expect(b.setAside()).toBe(1);
+  b.put('done', 'pattern1', mark(make('pattern1'), none, [0], true));
+  expect(b.setAside()).toBe(0);
+});
+
 test('42p/43x: what was deleted cannot be read out of the file', () => {
   const { mkdtempSync, readdirSync, readFileSync, rmSync } = require('fs');
   const { join } = require('path');

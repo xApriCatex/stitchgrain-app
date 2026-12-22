@@ -183,7 +183,7 @@ export default function New() {
       <H2>Most threads</H2>
       <Chips>{THREADS.map((n) => <Chip key={n} label={String(n)} on={most === n} onPress={() => setMost(n)} hint={say('Fewer threads are quicker to stitch; more keep finer colour')} />)}</Chips>
       <H2>Name</H2>
-      <Field value={name} onChangeText={setName} placeholder="My pattern" accessibilityLabel="Name of the pattern" maxLength={60} returnKeyType="done" />
+      <Field value={name} onChangeText={setName} placeholder="Leave blank for My pattern" accessibilityLabel="Name of the pattern" maxLength={60} returnKeyType="done" />
       <Button label="Keep this pattern" big disabled={!ready}
         onPress={() => {
           if (!room) { router.push('/pro'); return; }

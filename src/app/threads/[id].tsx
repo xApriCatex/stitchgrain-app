@@ -85,7 +85,7 @@ function List({ p, done }: { p: Pattern; done: string }) {
       <Muted>{pro ? 'The whole chart with symbols, over as many pages as it needs, and the thread list.' : 'Part of Stitchgrain Pro. Stitching from the screen stays free.'}</Muted>
 
       <H2>Name</H2>
-      <Field value={name} onChangeText={setName} maxLength={60} accessibilityLabel="Name of the pattern" returnKeyType="done"
+      <Field value={name} onChangeText={setName} placeholder="Give the pattern a name" maxLength={60} accessibilityLabel="Name of the pattern" returnKeyType="done"
         onEndEditing={() => { 
           const tidy = tidyName(name);
           if (!attempt(() => rename(p.id, name), "Couldn't rename")) { setName(p.name); return; }

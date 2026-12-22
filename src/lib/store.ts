@@ -60,7 +60,11 @@ export function dismissProblem() { setNotice({ problem: 0 }); commit({}); }
 export function setFlash(text: string) { setNotice({ flash: { text, at: performance.now() } }); commit({}); }
 
 /** How many saved items a backup would leave out because they couldn't be read, now or at an earlier start. */
-export const leftOut = () => db.setAside();
+export function leftOut() {
+  const lost = db.setAside();
+  if (lost && !Object.keys(data.patterns).length) throw new AppError('No patterns could be read, so there is nothing to back up.');
+  return lost;
+}
 
 export const GONE = 'That pattern is no longer on this phone.';
 function need(id: string): Pattern {

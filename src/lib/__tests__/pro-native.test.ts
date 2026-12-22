@@ -126,6 +126,38 @@ test('43hu: only a synced Restore can use missing history as an account change',
   expect(p.isPro()).toBe(false);
 });
 
+test('43hu: Restore keeps its buttons and cannot use an earlier sync against a new notice', async () => {
+  const p = load();
+  await p.startPro();
+  let finish!: () => void;
+  const syncing = new Promise<void>(ready => {
+    mockIap.restorePurchases.mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve(undefined);
+      ready();
+    }));
+  });
+  const restore = p.restore();
+  await syncing;
+  await reported()(paid);
+  expect(p._state()).toMatchObject({ status: 'owned', busy: true });
+  finish();
+  expect(await restore).toBe('restored');
+  expect(p._state()).toMatchObject({ status: 'owned', busy: false });
+});
+
+test('43hu: an older refund lookup cannot revoke a newer notice', async () => {
+  const p = load();
+  await p.startPro();
+  let answer!: (rows: unknown[]) => void;
+  mockIap.getAvailablePurchases.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+  const first = reported()(paid);
+  await reported()({ ...paid, id: 'new' });
+  answer([refunded]);
+  await first;
+  await p.refresh();
+  expect(p.isPro()).toBe(true);
+});
+
 test('43hu: a refund notice ends protection even if history lags', async () => {
   const p = load();
   await p.startPro();
