@@ -25,10 +25,14 @@ name: A photo is picked
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 02b-picker
-# Apple's picker can stay empty longer than a tap waits for its target (update test 2026-12-22, run 50997256055).
-- extendedWaitUntil:
-    visible: "Photo, .*"
-    timeout: 120000
+# Apple's picker can stay empty longer than a tap waits for its target, and filled only once the robot had stopped reading the
+# screen (update test 2026-12-22, run 50997256055). So: 5 s of leaving the phone alone between looks, for two minutes at most.
+- repeat:
+    times: 24
+    while:
+      notVisible: "Photo, .*"
+    commands:
+      - evalScript: "${var t = Date.now(); while (Date.now() - t < 5000) {}}"
 - tapOn:
     text: "Photo, .*"
     index: 0
