@@ -1,6 +1,7 @@
 // What Stitchgrain keeps: each pattern, which of its stitches are done, and a few settings.
 import { DMC } from './dmc';
 import { realDay } from './dates';
+import { AppError } from './error-words';
 
 export type Pattern = {
   id: string;
@@ -82,7 +83,7 @@ export const size = (p: Pick<Pattern, 'w' | 'h' | 'count'>) => ({ wide: p.w / p.
 
 /** Uses another thread in place of one. If the pattern already has it, the two become one; what is stitched stays stitched. */
 export function swap(p: Pattern, place: number, code: string): Pattern {
-  if (!p.threads[place] || !THREAD.has(code)) throw new Error('That thread is not in the list.');
+  if (!p.threads[place] || !THREAD.has(code)) throw new AppError('That thread is not in the list.');
   const there = p.threads.indexOf(code);
   if (there === place) return p;
   if (there < 0) return { ...p, threads: p.threads.map((c, i) => (i === place ? code : c)) };

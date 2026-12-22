@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import * as db from './db';
 import { blank, type Data, FREE_PATTERNS, mark, noneDone, okId, type Pattern, type Settings, swap, tidyName } from './model';
 import { isPro, NEEDS_PRO } from './pro';
+import { AppError } from './error-words';
 
 export const SAVE_FAILED = "Couldn't save: there may be no room left on this phone. Nothing was changed. Free up some space and try again.";
 export const READ_FAILED = "Stitchgrain couldn't open your patterns, so it isn't saving anything in case that overwrites them. Close Stitchgrain fully and open it again.";
@@ -16,8 +17,8 @@ let readFailed = false;
 
 function store<T>(step: () => T): T {
   // This change was made on the empty stand-in, so it is refused even when the patterns come back now.
-  if (readFailed) throw new Error(retryRead() ? READ_BACK : READ_FAILED);
-  try { return step(); } catch (e) { console.warn('storage', e); throw new Error(SAVE_FAILED); }
+  if (readFailed) throw new AppError(retryRead() ? READ_BACK : READ_FAILED);
+  try { return step(); } catch (e) { console.warn('storage', e); throw new AppError(SAVE_FAILED); }
 }
 
 function firstRead(): Data {
@@ -64,7 +65,7 @@ export const leftOut = () => db.setAside();
 export const GONE = 'That pattern is no longer on this phone.';
 function need(id: string): Pattern {
   const p = okId(id) && Object.hasOwn(data.patterns, id) ? data.patterns[id] : undefined;
-  if (!p) throw new Error(GONE);
+  if (!p) throw new AppError(GONE);
   return p;
 }
 
@@ -74,7 +75,7 @@ export const canKeepMore = (d: Data, pro: boolean) => pro || Object.keys(d.patte
 
 export function addPattern(p: Pattern) {
   if (data.patterns[p.id]) return; // a double tap
-  if (!canKeepMore(data, isPro())) throw new Error(NEEDS_PRO.more);
+  if (!canKeepMore(data, isPro())) throw new AppError(NEEDS_PRO.more);
   const none = noneDone(p);
   store(() => db.batch(() => { db.put('pattern', p.id, p); db.put('done', p.id, none); }));
   commit({ patterns: { ...data.patterns, [p.id]: p }, done: { ...data.done, [p.id]: none } });
@@ -87,7 +88,7 @@ function change(p: Pattern) {
 
 export function rename(id: string, name: string) {
   const p = need(id), n = tidyName(name);
-  if (!n) throw new Error('Give the pattern a name.');
+  if (!n) throw new AppError('Give the pattern a name.');
   if (n !== p.name) change({ ...p, name: n });
 }
 export function setCount(id: string, count: number) { const p = need(id); if (p.count !== count) change({ ...p, count }); }

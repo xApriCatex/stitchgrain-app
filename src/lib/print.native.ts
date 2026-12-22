@@ -11,6 +11,7 @@ import { limited } from './limited';
 import { CHANGED, NEEDS_PRO } from './pro-common';
 import { shareBytes } from './share';
 import { dropTemp } from './temp';
+import { AppError } from './error-words';
 
 const PDF_MS = 90_000; // a large chart takes seconds; one that never ends counts as failed (43fc)
 const SLOW = "The PDF couldn't be made this time. Nothing was changed. Try again.";
@@ -38,21 +39,21 @@ function inFront(): Promise<void> {
 
 /** `same` is asked once the PDF is ready: the pattern must still be the one it was made from. `opening`: the sheet goes up. */
 export async function sharePdf(p: Pattern, same: () => boolean, opening?: () => void) {
-  if (!isPro()) throw new Error(NEEDS_PRO.pdf);
+  if (!isPro()) throw new AppError(NEEDS_PRO.pdf);
   const made = await limited(async (gaveUp) => {
     const r = await Print.printToFileAsync({ html: chartHtml(p, picture64(p)), ...paper(), margins: { top: 34, bottom: 34, left: 34, right: 34 } });
     if (gaveUp()) dropTemp(r.uri);
     return r;
   }, null, PDF_MS);
-  if (!made) throw new Error(SLOW);
+  if (!made) throw new AppError(SLOW);
   const f = new File(made.uri);
   try {
     const bytes = await limited(() => f.bytes(), null, 15_000);
-    if (!bytes) throw new Error(SLOW);
-    if (!bytes.length) throw new Error('The PDF came out empty. Try again.');
+    if (!bytes) throw new AppError(SLOW);
+    if (!bytes.length) throw new AppError('The PDF came out empty. Try again.');
     await inFront();
-    if (!isPro()) throw new Error(NEEDS_PRO.pdf);
-    if (!same()) throw new Error(CHANGED);
+    if (!isPro()) throw new AppError(NEEDS_PRO.pdf);
+    if (!same()) throw new AppError(CHANGED);
     await shareBytes(bytes, fileName(p.name), 'application/pdf', 'com.adobe.pdf', opening);
   } finally { try { if (f.exists) f.delete(); } catch (e) { console.warn('pdf cleanup', e); } }
 }

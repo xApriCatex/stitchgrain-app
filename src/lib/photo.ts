@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { CutOut } from '../../modules/cut-out';
 import type { Picture } from './chart';
 import { dropTemp } from './temp';
+import { AppError } from './error-words';
 
 export const PHOTO_FAILED = "That photo couldn't be opened. Nothing was changed. Try another, or save a fresh copy of it to Photos first.";
 const LONGEST = 1600;
@@ -35,7 +36,7 @@ export async function pickPhoto(): Promise<Photo | null> {
   } catch (e) {
     console.warn('photo', e);
     if (picking !== mine) return null;
-    throw new Error(PHOTO_FAILED);
+    throw new AppError(PHOTO_FAILED);
   } finally { if (picking === mine) picking = 0; }
 }
 
@@ -55,7 +56,7 @@ export type Crop = { x: number; y: number; w: number; h: number };
 /** Part of a picture at w by h, each pixel the average of k by k, so fine detail does not turn to speckle. */
 function sample(img: SkImage, crop: Crop, w: number, h: number, k: number): Uint8Array {
   const W = w * k, H = h * k, s = Skia.Surface.Make(W, H);
-  if (!s) throw new Error(PHOTO_FAILED);
+  if (!s) throw new AppError(PHOTO_FAILED);
   const c = s.getCanvas();
   c.clear(Skia.Color('white'));
   c.scale(W / crop.w, H / crop.h);
@@ -63,7 +64,7 @@ function sample(img: SkImage, crop: Crop, w: number, h: number, k: number): Uint
   c.drawImageOptions(img, 0, 0, FilterMode.Linear, MipmapMode.None);
   s.flush();
   const px = s.makeImageSnapshot().readPixels(0, 0, { width: W, height: H, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul });
-  if (!px) throw new Error(PHOTO_FAILED);
+  if (!px) throw new AppError(PHOTO_FAILED);
   const out = new Uint8Array(w * h * 3), n = k * k;
   for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++) for (let j = 0; j < 3; j++) {
     let a = 0;

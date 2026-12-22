@@ -4,6 +4,7 @@ import { FilterMode, ImageFormat, MipmapMode, PaintStyle, Skia } from '@shopify/
 import { chartImage, shapePath } from '@/components/chart-view';
 import { type Pattern, THREAD } from './model';
 import { SHAPES, symbolOf } from './symbols';
+import { AppError } from './error-words';
 
 const stills = new WeakMap<Pattern, string>();
 
@@ -12,7 +13,7 @@ export function picture64(p: Pattern): string {
   const had = stills.get(p);
   if (had) return had;
   const k = 6, img = chartImage(p), s = Skia.Surface.Make(p.w * k, p.h * k);
-  if (!img || !s) throw new Error("The picture couldn't be drawn. Try again.");
+  if (!img || !s) throw new AppError("The picture couldn't be drawn. Try again.");
   s.getCanvas().scale(k, k);
   s.getCanvas().drawImageOptions(img, 0, 0, FilterMode.Nearest, MipmapMode.None);
   s.flush();
