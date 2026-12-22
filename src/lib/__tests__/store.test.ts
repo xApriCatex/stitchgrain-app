@@ -108,6 +108,11 @@ test('one damaged pattern is set aside and counted; the rest still open', () => 
   expect(b.store.leftOut()).toBe(2);
 });
 
+test('43hs: no backup of an empty stand-in when every pattern was unreadable', () => {
+  box.set('stitchgrain.v1', JSON.stringify({ ...blank(), patterns: { pattern1: {} } }));
+  expect(() => fresh().store.leftOut()).toThrow(/no patterns/i);
+});
+
 test('names and skeins', () => {
   expect(tidyName(`  a\n\tb  ${'x'.repeat(80)}`)).toHaveLength(60);
   expect(tidyName('   ')).toBe('');

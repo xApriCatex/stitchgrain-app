@@ -8,7 +8,7 @@ const mockTextHang = new Set<string>();
 const mockIap = {
   ErrorCode: { DeferredPayment: 'deferred', Pending: 'pending', UserCancelled: 'cancelled' },
   initConnection: jest.fn(async () => true),
-  getAvailablePurchases: jest.fn(async (): Promise<unknown[]> => []),
+  getAvailablePurchases: jest.fn(async (_options: { onlyIncludeActiveItemsIOS: boolean }): Promise<unknown[]> => []),
   finishTransaction: jest.fn(async () => undefined),
   purchaseUpdatedListener: jest.fn(() => ({ remove() {} })),
   purchaseErrorListener: jest.fn(() => ({ remove() {} })),
@@ -81,6 +81,60 @@ beforeEach(() => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
 const reported = () => (mockIap.purchaseUpdatedListener.mock.calls as unknown as [(p: unknown) => Promise<void>][])[0][0];
+
+const paid = { ...owned[0], id: 'tx1' };
+const refunded = { ...paid, revocationDateIOS: 1 };
+
+test('43hu: a late notice counts immediately, then its own refund wins', async () => {
+  const p = load();
+  await p.startPro();
+  mockIap.getAvailablePurchases.mockResolvedValue([refunded]);
+  const update = reported()(paid);
+  expect(p.isPro()).toBe(true);
+  await update;
+  expect(p.isPro()).toBe(false);
+});
+
+test('43hu: slow lists and failed history keep Pro until a matching refund', async () => {
+  const p = load();
+  await p.startPro();
+  await reported()(paid);
+  let history: unknown[] | null = [];
+  mockIap.getAvailablePurchases.mockImplementation(async o => {
+    if (o.onlyIncludeActiveItemsIOS) return [];
+    if (!history) throw new Error('unverified');
+    return history;
+  });
+  for (history of [[], null, [{ ...refunded, id: 'old' }], [refunded, { ...paid, id: 'new' }], [paid]]) {
+    await p.refresh();
+    expect(p.isPro()).toBe(true);
+  }
+  history = [refunded];
+  await p.refresh();
+  expect(p.isPro()).toBe(false);
+});
+
+test('43hu: only a synced Restore can use missing history as an account change', async () => {
+  const p = load();
+  await p.startPro();
+  await reported()(paid);
+  mockIap.restorePurchases.mockRejectedValueOnce(new Error('offline'));
+  await p.restore();
+  expect(p.isPro()).toBe(true);
+  expect(await p.restore()).toBe('none');
+  await p.refresh();
+  expect(p.isPro()).toBe(false);
+});
+
+test('43hu: a refund notice ends protection even if history lags', async () => {
+  const p = load();
+  await p.startPro();
+  await reported()(paid);
+  mockIap.getAvailablePurchases.mockImplementation(async o => o.onlyIncludeActiveItemsIOS ? [] : [paid]);
+  await reported()(refunded);
+  await p.refresh();
+  expect(p.isPro()).toBe(false);
+});
 
 test('a purchase is finished with Apple only once Pro is saved on the phone (43bq)', async () => {
   const p = load();
@@ -243,6 +297,16 @@ describe('43fc, 43fd: App Store calls that never answer, or answer late', () => 
   beforeEach(() => { jest.restoreAllMocks(); jest.spyOn(console, 'warn').mockImplementation(() => {}); jest.useFakeTimers(); });
   afterEach(() => jest.useRealTimers());
   const wait = (ms: number) => jest.advanceTimersByTimeAsync(ms);
+
+  test('43hm: a timed-out request that already returned cannot cancel a retry', async () => {
+    const p = load();
+    await p.startPro();
+    await p.buy();
+    await wait(p.BUY_MS);
+    await p.buy();
+    (mockIap.purchaseErrorListener.mock.calls as unknown as [(e: object) => void][]).at(-1)![0]({ code: 'network' });
+    expect(p._state()).toMatchObject({ busy: true, error: null });
+  });
 
   test('a purchase that never answers frees the buttons, and still counts when it lands later', async () => {
     const p = load();

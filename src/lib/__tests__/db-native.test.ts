@@ -99,6 +99,7 @@ test('41g: progress that is missing altogether is said once, and the pattern sti
   expect(b.loadProblem()).toBe(1);
   const c = launch(); c.loadAll();
   expect(c.loadProblem()).toBe(0);
+  expect(c.setAside()).toBe(1); // 43hs: the empty replacement is still missing the saved marks
 });
 
 test('42p/43x: what was deleted cannot be read out of the file', () => {

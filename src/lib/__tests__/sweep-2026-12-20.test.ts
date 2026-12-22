@@ -8,6 +8,10 @@ import { SHAPES } from '../symbols';
 
 const SRC = join(__dirname, '..', '..');
 const ROOT = join(SRC, '..');
+test('43hs: empty pattern names explain the default or ask for a name', () => {
+  expect(readFileSync(join(SRC, 'app/new.tsx'), 'utf8')).toContain('placeholder="Leave blank for My pattern"');
+  expect(readFileSync(join(SRC, 'app/threads/[id].tsx'), 'utf8')).toContain('placeholder="Give the pattern a name"');
+});
 const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
   const p = join(dir, n);
   if (statSync(p).isDirectory()) return n === '__tests__' ? [] : files(p);
