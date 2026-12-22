@@ -18,6 +18,7 @@ import { addPattern, canKeepMore, useData } from '@/lib/store';
 import { say } from '@/lib/words';
 import { chartOf, type Made, tip } from '@/lib/work';
 import { useC } from '@/theme';
+import { errorWords } from '@/lib/error-words';
 
 type Frame = 'whole' | 'square' | 'tall' | 'wide';
 const FRAMES: [Frame, string][] = [['whole', 'Whole'], ['square', 'Square'], ['tall', 'Tall'], ['wide', 'Wide']];
@@ -90,7 +91,7 @@ export default function New() {
       setMask(null); setGround('keep'); setSerial(mine);
       void subjectOf(next).then((m) => { if (photo.current === mine) setMask(m); });
       setImg(next.img); setAt({ zoom: 1, x: 0.5, y: 0.5 }); setStep('frame'); setMade(null);
-    } catch (e) { notify("Couldn't open the photo", (e as Error).message); }
+    } catch (e) { notify("Couldn't open the photo", errorWords(e)); }
     finally { if (request.current === asked) setOpening(false); }
   };
   const stopWaiting = () => { request.current++; stopPicking(); setOpening(false); };

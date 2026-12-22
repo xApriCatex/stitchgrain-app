@@ -11,6 +11,7 @@ import { today } from '@/lib/dates';
 import { usePro } from '@/lib/pro';
 import { pickText, shareText } from '@/lib/share';
 import { getData, leftOut, READ_FAILED, replaceAll, retryRead, setFlash, unreadable } from '@/lib/store';
+import { errorWords } from '@/lib/error-words';
 
 const many = (n: number) => `${n} ${n === 1 ? 'pattern' : 'patterns'}`;
 
@@ -35,7 +36,7 @@ export default function Settings() {
       if (readBackup(text).patterns !== Object.keys(d.patterns).length) throw new Error('The backup came out incomplete. Try again.');
       await shareText(text, backupName(today()), 'application/json', undefined, undefined, free); // the sheet is up: it covers this page, and one that never answers cannot lock it
     }
-    catch (e) { notify("Couldn't save the backup", (e as Error).message); }
+    catch (e) { notify("Couldn't save the backup", errorWords(e)); }
   };
   const restore = async () => {
     try {
@@ -45,7 +46,7 @@ export default function Settings() {
       const ok = await confirm('Replace your patterns?',
         `The backup has ${many(r.patterns)}. It replaces everything here now (${many(Object.keys(getData().patterns).length)}).`, 'Restore');
       if (ok && attempt(() => replaceAll(r.next), "Couldn't restore")) setFlash(`Restored ${many(r.patterns)}.`);
-    } catch (e) { notify("Couldn't restore", (e as Error).message); }
+    } catch (e) { notify("Couldn't restore", errorWords(e)); }
   };
   return (
     <Screen edges={['left', 'right', 'bottom']}>

@@ -15,6 +15,7 @@ import { sharePdf } from '@/lib/print';
 import { usePro } from '@/lib/pro';
 import { getData, removePattern, rename, setCount, setFlash, swapThread, useData, useEra } from '@/lib/store';
 import { F, NUM, S, themed, useC } from '@/theme';
+import { errorWords } from '@/lib/error-words';
 
 export default function Threads() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -50,7 +51,7 @@ function List({ p, done }: { p: Pattern; done: string }) {
     setBusy(true);
     // The chart on paper must be the chart in the app: one changed or deleted meanwhile is not handed over. The button works
     // again as soon as the share sheet is up, so a sheet that never answers cannot lock it.
-    try { await sharePdf(p, () => here.current && getData().patterns[p.id] === p, free); } catch (e) { if (here.current) notify("Couldn't make the PDF", (e as Error).message); }
+    try { await sharePdf(p, () => here.current && getData().patterns[p.id] === p, free); } catch (e) { if (here.current) notify("Couldn't make the PDF", errorWords(e)); }
     free();
   };
   const remove = async () => {
