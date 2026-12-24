@@ -107,6 +107,53 @@ export function wrong(aL: number, aa: number, ab: number, bL: number, ba: number
   return Math.sqrt(e * e + 0.09 * c2 + 0.36 * turn2 + 0.3025 * more * more + 1.21 * green * green);
 }
 
+/** The threads as wrongs() reads them: lightness, a, b and strength of colour, four numbers each. */
+function spread(lab: Lab): Float64Array {
+  const n = lab.length / 3, out = new Float64Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const a = lab[i * 3 + 1], b = lab[i * 3 + 2];
+    out[i * 4] = lab[i * 3]; out[i * 4 + 1] = a; out[i * 4 + 2] = b; out[i * 4 + 3] = Math.sqrt(a * a + b * b);
+  }
+  return out;
+}
+
+/**
+ * wrong(), squared, for one colour against every thread in `T`, written into `out` from `at` on. The same formula: the angles
+ * between hues are taken from their directions, not through sines and arctangents, because on a phone each of those costs as much as
+ * forty sums, and this runs hundreds of thousands of times a chart. chart.test.ts holds it to wrong().
+ */
+export function wrongs(L1: number, a1: number, b1: number, T: Float64Array, out: Float32Array, at: number) {
+  const c1 = Math.sqrt(a1 * a1 + b1 * b1), weak = c1 < 6 ? 1 : c1 > 14 ? 0 : (14 - c1) / 8, green1 = (a1 < 0 ? 3 * a1 : 0) - 2;
+  for (let i = 0, t = at; i < T.length; i += 4, t++) {
+    const L2 = T[i], a2 = T[i + 1], b2 = T[i + 2], c2 = T[i + 3];
+    const C = (c1 + c2) / 2, CC = C * C, C7 = CC * CC * CC * C;
+    const G = 1.5 - 0.5 * Math.sqrt(C7 / (C7 + 6103515625)), x1 = a1 * G, x2 = a2 * G;
+    const m1 = Math.sqrt(x1 * x1 + b1 * b1), m2 = Math.sqrt(x2 * x2 + b2 * b2), Cm = (m1 + m2) / 2, both = m1 * m2;
+    const l = (L1 + L2) / 2 - 50, ll = l * l, p = (L2 - L1) / (1 + (0.015 * ll) / Math.sqrt(20 + ll)), q = (m2 - m1) / (1 + 0.045 * Cm);
+    let e = p * p + q * q;
+    if (both > 0) {
+      const u1 = x1 / m1, v1 = b1 / m1, u2 = x2 / m2, v2 = b2 / m2, su = u1 + u2, sv = v1 + v2, len = Math.sqrt(su * su + sv * sv);
+      if (len < 1e-5) { const w = wrong(L1, a1, b1, L2, a2, b2); out[t] = w * w; continue; } // opposite hues have no middle one
+      const c = su / len, s = sv / len; // the middle hue's direction
+      const cc = 2 * c * c - 1, ss = 2 * s * c, c3 = c * cc - s * ss, s3 = s * cc + c * ss, c4 = 2 * cc * cc - 1, s4 = 2 * ss * cc;
+      const wave = 1 - 0.17 * (c * 0.8660254037844387 + s * 0.5) + 0.24 * cc + 0.32 * (c3 * 0.9945218953682733 - s3 * 0.10452846326765347)
+        - 0.2 * (c4 * 0.4539904997395468 + s4 * 0.8910065241883679);
+      const du = u2 - u1, dv = v2 - v1, turned = Math.sqrt(both * (du * du + dv * dv)) / (1 + 0.015 * Cm * wave), r = u1 * v2 < v1 * u2 ? -turned : turned;
+      e += r * r;
+      if (s < 0 || c < -0.42) { // only blues and purples have the last term
+        let h = Math.atan2(s, c) * 57.29577951308232;
+        if (h < 0) h += 360;
+        const far = (h - 275) / 25, MM = Cm * Cm, M7 = MM * MM * MM * Cm;
+        e -= 2 * Math.sqrt(M7 / (M7 + 6103515625)) * Math.sin(1.0471975511965976 * Math.exp(-far * far)) * q * r;
+      }
+      if (e < 0) e = 0;
+    }
+    const da = a1 - a2, db = b1 - b2, dd = da * da + db * db, dc = c1 - c2, turn2 = dd - dc * dc;
+    const more = c2 - c1 > 3 ? (c2 - c1 - 3) * weak : 0, green = green1 - a2;
+    out[t] = e + 0.09 * dd + (turn2 > 0 ? 0.36 * turn2 : 0) + 0.3025 * more * more + (green > 0 ? 1.21 * green * green : 0);
+  }
+}
+
 /** Shrinks to exactly w by h, every source pixel counted by how much of it lands in the stitch. */
 export function shrink(p: Picture, w: number, h: number): Picture {
   if (p.w === w && p.h === h) return p;
@@ -151,31 +198,33 @@ function mirrored(n: number, r: number): Int32Array {
 /** Smooths within a colour but not across an edge. */
 function calm(src: ArrayLike<number>, w: number, h: number, r: number, near: number, wide: number): Float32Array {
   const out = new Float32Array(src.length);
-  const dx: number[] = [], dy: number[] = [], far: number[] = []; // dx and dy are moved on by r, for the lists of places
+  const dx: number[] = [], dy: number[] = [], far: number[] = [];
   for (let y = -r; y <= r; y++) {
     for (let x = -r; x <= r; x++) {
       if (x * x + y * y > r * r) continue;
-      dx.push(x + r); dy.push(y + r); far.push(Math.exp((-0.5 * (x * x + y * y)) / (wide * wide)));
+      dx.push(x); dy.push(y); far.push(Math.exp((-0.5 * (x * x + y * y)) / (wide * wide)));
     }
   }
   const all = dx.length, half = all >> 1, k = -0.5 / (near * near), xs = mirrored(w, r), ys = mirrored(h, r);
   // Two stitches weigh on each other equally, so each pair is worked out once: a stitch keeps its weights with those after it.
   const kept = new Float64Array(w * h * half);
+  const step = dx.map((x, i) => (dy[i] * w + x) * 3), back = dx.map((x, i) => (dy[i] * w + x) * half + half - 1 - i);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const me = y * w + x, o = me * 3, p = src[o], q = src[o + 1], s = src[o + 2];
-      const inside = y >= r && x >= r && x < w - r;
-      let a = 0, b = 0, c = 0, n = 0;
-      for (let i = 0; i < all; i++) {
-        const at = ys[y + dy[i]] * w + xs[x + dx[i]], m = at * 3, u = src[m], v = src[m + 1], z = src[m + 2];
-        let g: number;
-        if (inside && i < half) g = kept[at * half + half - 1 - i];
-        else {
-          const du = u - p, dv = v - q, dz = z - s;
-          const d = (du < 0 ? -du : du) + (dv < 0 ? -dv : dv) + (dz < 0 ? -dz : dz);
-          g = far[i] * Math.exp(d * d * k);
-          if (i > half) kept[me * half + i - half - 1] = g;
+      const me = (y * w + x) * half, o = (y * w + x) * 3, p = src[o], q = src[o + 1], s = src[o + 2];
+      const inside = x >= r && y >= r && x < w - r && y < h - r;
+      let a = 0, b = 0, c = 0, n = 0, i = 0;
+      if (inside) {
+        for (; i < half; i++) {
+          const m = o + step[i], g = kept[me + back[i]];
+          a += src[m] * g; b += src[m + 1] * g; c += src[m + 2] * g; n += g;
         }
+      }
+      for (; i < all; i++) {
+        const m = inside ? o + step[i] : (ys[y + dy[i] + r] * w + xs[x + dx[i] + r]) * 3, u = src[m], v = src[m + 1], z = src[m + 2];
+        const du = u - p, dv = v - q, dz = z - s, d = (du < 0 ? -du : du) + (dv < 0 ? -dv : dv) + (dz < 0 ? -dz : dz);
+        const g = far[i] * Math.exp(d * d * k);
+        if (i > half) kept[me + i - half - 1] = g;
         a += u * g; b += v * g; c += z * g; n += g;
       }
       out[o] = a / n; out[o + 1] = b / n; out[o + 2] = c / n;
@@ -245,16 +294,27 @@ function groups(lab: Lab, on: number[], k: number, rnd: () => number): number[][
       add(j);
     }
     let total = 0;
+    const mine = new Int16Array(size); // the group each was in a turn ago: usually still the nearest, which rules most others out early
     for (let turn = 0; turn < 25; turn++) {
       const sum = new Float64Array(made * 4), was = total;
       total = 0;
       for (let j = 0, p = 0; j < size; j++, p += 3) {
         const p0 = pts[p], p1 = pts[p + 1], p2 = pts[p + 2];
-        let b = 0, d = Infinity;
+        let b = mine[j];
+        const q = b * 3, d0 = p0 - c[q], d1 = p1 - c[q + 1], d2 = p2 - c[q + 2];
+        let d = d0 * d0 + d1 * d1 + d2 * d2;
         for (let m = 0, o = 0; m < made; m++, o += 3) {
-          const x = p0 - c[o], y = p1 - c[o + 1], z = p2 - c[o + 2], v = x * x + y * y + z * z;
-          if (v < d) { d = v; b = m; }
+          const x = p0 - c[o];
+          let v = x * x;
+          if (v > d) continue;
+          const y = p1 - c[o + 1];
+          v += y * y;
+          if (v > d) continue;
+          const z = p2 - c[o + 2];
+          v += z * z;
+          if (v < d || (v === d && m < b)) { d = v; b = m; }
         }
+        mine[j] = b;
         const s = b * 4;
         sum[s] += p0; sum[s + 1] += p1; sum[s + 2] += p2; sum[s + 3]++;
         total += d;
@@ -273,32 +333,42 @@ function pick(lab: Lab, on: number[], weight: Float32Array, every: Lab, k: numbe
   // Threads nowhere near any colour in the photo are never in the running.
   const near = Array.from({ length: every.length / 3 }, (_, i) => {
     let d = Infinity;
-    for (const c of own) d = Math.min(d, (c[0] - every[i * 3]) ** 2 + (c[1] - every[i * 3 + 1]) ** 2 + (c[2] - every[i * 3 + 2]) ** 2);
+    const L = every[i * 3], a = every[i * 3 + 1], b = every[i * 3 + 2];
+    for (let j = 0; j < own.length; j++) { const c = own[j], x = c[0] - L, y = c[1] - a, z = c[2] - b, v = x * x + y * y + z * z; if (v < d) d = v; }
     return { i, d };
   });
   const short = near.sort((a, b) => a.d - b.d || a.i - b.i).slice(0, Math.max(150, k * 4)).map((x) => x.i);
-  const P = new Float32Array(short.flatMap((i) => [every[i * 3], every[i * 3 + 1], every[i * 3 + 2]]));
-  const n = short.length;
+  const P = spread(new Float32Array(short.flatMap((i) => [every[i * 3], every[i * 3 + 1], every[i * 3 + 2]])));
+  const n = short.length, one = new Float32Array(n);
   const chosen: number[] = [];
   for (const c of own) {
-    let b = 0, d = Infinity;
-    for (let i = 0; i < n; i++) { const v = wrong(c[0], c[1], c[2], P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); if (v < d) { d = v; b = i; } }
+    let b = 0;
+    wrongs(c[0], c[1], c[2], P, one, 0);
+    for (let i = 1; i < n; i++) if (one[i] < one[b]) b = i;
     if (!chosen.includes(b)) chosen.push(b);
   }
   const some = draw(on, weight, Math.min(1200, on.length * 2), rnd), size = some.length;
   const D = new Float32Array(size * n);
-  for (let s = 0; s < size; s++) {
-    const o = some[s] * 3;
-    for (let i = 0; i < n; i++) { const v = wrong(lab[o], lab[o + 1], lab[o + 2], P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); D[s * n + i] = v * v; }
-  }
+  for (let s = 0; s < size; s++) { const o = some[s] * 3; wrongs(lab[o], lab[o + 1], lab[o + 2], P, D, s * n); }
   const nearest = (set: number[]) => {
     const b = new Float32Array(size).fill(1e9);
     for (let s = 0; s < size; s++) for (const i of set) if (D[s * n + i] < b[s]) b[s] = D[s * n + i];
     return b;
   };
+  // For each stitch, the threads that beat an answer half as bad again as the worst it has had: gains() looks at those few, not all n.
+  const few = new Int16Array(size * n), many = new Int16Array(size), upTo = new Float64Array(size).fill(-1);
   const gains = (b: Float32Array) => {
     const g = new Float64Array(n);
-    for (let s = 0; s < size; s++) { const v = b[s], o = s * n; for (let i = 0; i < n; i++) if (D[o + i] < v) g[i] += v - D[o + i]; }
+    for (let s = 0, o = 0; s < size; s++, o += n) {
+      const v = b[s];
+      if (v > upTo[s]) {
+        const limit = v * 1.5;
+        let m = 0;
+        for (let i = 0; i < n; i++) if (D[o + i] < limit) few[o + m++] = i;
+        many[s] = m; upTo[s] = limit;
+      }
+      for (let j = o, end = o + many[s]; j < end; j++) { const i = few[j], e = D[o + i]; if (e < v) g[i] += v - e; }
+    }
     let top = 0;
     for (let i = 1; i < n; i++) if (g[i] > g[top]) top = i;
     return { top, gain: g[top], at: g };
@@ -334,25 +404,26 @@ function pick(lab: Lab, on: number[], weight: Float32Array, every: Lab, k: numbe
 
 const SIDE_Y = [0, 1, 0, -1, 1, 1, -1, -1], SIDE_X = [1, 0, -1, 0, 1, -1, 1, -1], SIDE_PULL = [1, 1, 1, 1, 0.4, 0.4, 0.4, 0.4];
 
-/** `row` says where in `d` a stitch's answers are: how wrong each of the k threads looks for its colour. */
-function smooth(d: Float32Array, row: Int32Array, l: Int16Array, w: number, h: number, k: number, keep: Float32Array) {
-  const q = new Float32Array(k);
+/** `row` says where in `d` a stitch's answers are: how wrong each of the k threads looks for its colour. `best` is the least wrong. */
+function smooth(d: Float32Array, best: Int16Array, row: Int32Array, l: Int16Array, w: number, h: number, k: number, keep: Float32Array) {
+  const q = new Float32Array(k), side = new Int16Array(8);
   for (let turn = 0; turn < 4; turn++) {
     let moved = 0;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = y * w + x, me = l[i], o = row[i];
         if (me < 0) continue;
-        for (let c = 0; c < k; c++) q[c] = d[o + c];
         const pull = 1.1 * (1 - 0.75 * keep[i]);
+        // Only a thread next door is pulled towards, so the answer is one of those or the one that suits the colour best.
+        let b = best[o / k];
+        q[b] = d[o + b];
         for (let s = 0; s < 8; s++) {
-          const yy = y + SIDE_Y[s], xx = x + SIDE_X[s];
-          if (yy < 0 || yy >= h || xx < 0 || xx >= w) continue;
-          const n = l[yy * w + xx];
-          if (n >= 0) q[n] -= pull * SIDE_PULL[s];
+          const yy = y + SIDE_Y[s], xx = x + SIDE_X[s], n = yy < 0 || yy >= h || xx < 0 || xx >= w ? -1 : l[yy * w + xx];
+          side[s] = n;
+          if (n >= 0) q[n] = d[o + n];
         }
-        let b = 0;
-        for (let c = 1; c < k; c++) if (q[c] < q[b]) b = c;
+        for (let s = 0; s < 8; s++) if (side[s] >= 0) q[side[s]] -= pull * SIDE_PULL[s];
+        for (let s = 0; s < 8; s++) { const n = side[s]; if (n >= 0 && (q[n] < q[b] || (q[n] === q[b] && n < b))) b = n; }
         if (b !== me) { l[i] = b; moved++; }
       }
     }
@@ -382,6 +453,8 @@ export function patches(l: Int16Array, w: number, h: number): number[][] {
 
 function settle(l: Int16Array, lab: Lab, d: Float32Array, row: Int32Array, w: number, h: number, k: number, keep: Float32Array) {
   const mark = new Int32Array(l.length), votes = new Int32Array(k);
+  // The last turn anything changed within three stitches: a patch with nothing new round it would only get the same answer again.
+  const fresh = new Int8Array(l.length);
   let stamp = 0;
   for (let turn = 0; turn < 6; turn++) {
     let moved = 0;
@@ -390,9 +463,13 @@ function settle(l: Int16Array, lab: Lab, d: Float32Array, row: Int32Array, w: nu
       const size = me.length;
       if (size > 0.04 * w * h) break;
       const was = l[me[0]];
-      let whole = true;
-      for (let j = 1; j < size; j++) if (l[me[j]] !== was) { whole = false; break; }
-      if (!whole) continue;
+      let whole = true, news = turn === 0;
+      for (let j = 0; j < size; j++) {
+        const i = me[j];
+        if (l[i] !== was) { whole = false; break; }
+        if (fresh[i] >= turn) news = true;
+      }
+      if (!whole || !news) continue;
       const mine = ++stamp, rim = ++stamp, touched = ++stamp, ring: number[] = [];
       for (let j = 0; j < size; j++) mark[me[j]] = mine;
       votes.fill(0);
@@ -420,7 +497,8 @@ function settle(l: Int16Array, lab: Lab, d: Float32Array, row: Int32Array, w: nu
       for (let j = 0; j < ring.length; j++) if (l[ring[j]] === to) { const o = ring[j] * 3; b0 += lab[o]; b1 += lab[o + 1]; b2 += lab[o + 2]; n++; }
       const limit = (size <= 2 ? 11 : size <= 12 ? 8 : size <= 60 ? 6 : 4.5) * (1 - (0.65 * detail) / size);
       if (worse / size < limit && apart(a0 / size, a1 / size, a2 / size, b0 / n, b1 / n, b2 / n) < limit) {
-        for (let j = 0; j < size; j++) l[me[j]] = to;
+        for (let j = 0; j < size; j++) { l[me[j]] = to; fresh[me[j]] = turn + 1; }
+        for (let j = 0; j < ring.length; j++) fresh[ring[j]] = turn + 1;
         moved++;
       }
     }
@@ -467,17 +545,15 @@ export function makeChart(photo: Picture, threads: Thread[], { wide, most, mask 
     row[i] = at;
   }
   const d = new Float32Array(known.size * k), best = new Int16Array(known.size);
-  for (let r = 0; r < best.length; r++) {
+  const T = spread(new Float32Array(use.flatMap((i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])));
+  for (let r = 0, o = 0; r < best.length; r++, o += k) {
+    wrongs(seen[r * 3], seen[r * 3 + 1], seen[r * 3 + 2], T, d, o);
     let b = 0;
-    for (let c = 0; c < k; c++) {
-      const o = use[c] * 3;
-      d[r * k + c] = wrong(seen[r * 3], seen[r * 3 + 1], seen[r * 3 + 2], P[o], P[o + 1], P[o + 2]);
-      if (d[r * k + c] < d[r * k + b]) b = c;
-    }
+    for (let c = 0; c < k; c++) { d[o + c] = Math.sqrt(d[o + c]); if (d[o + c] < d[o + b]) b = c; }
     best[r] = b;
   }
   for (const i of on) cells[i] = best[row[i] / k];
-  smooth(d, row, cells, w, h, k, keep);
+  smooth(d, best, row, cells, w, h, k, keep);
   settle(cells, lab, d, row, w, h, k, keep);
 
   const gone = new Set<number>(), few = Math.max(8, on.length * 0.0012);
