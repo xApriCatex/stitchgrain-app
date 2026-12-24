@@ -65,6 +65,7 @@ export default function New() {
   const [opening, setOpening] = useState(soon); // the picker is up or about to be, or iOS is still fetching the photo chosen in it
   const [again, setAgain] = useState(0);
   const turn = useRef(0), photo = useRef(0), request = useRef(0);
+  const arrived = useRef(0); // when the chart page opened
 
   const crop = useMemo<Crop | null>(() => {
     if (!img) return null;
@@ -162,7 +163,7 @@ export default function New() {
     return (
       // The photo is held above the scrolling part, so a drag up or down always moves the photo and never the page. Each step has
       // a key, so it starts at its top: with large text the chart opened as far down as the button that made it.
-      <Screen key="frame" edges={['left', 'right', 'bottom']} footer={<Button label="Make the chart" big onPress={() => { setAt((a) => ({ ...a, by: 'person' })); setStep('chart'); }} />} held={
+      <Screen key="frame" edges={['left', 'right', 'bottom']} footer={<Button label="Make the chart" big onPress={() => { setAt((a) => ({ ...a, by: 'person' })); arrived.current = performance.now(); setStep('chart'); }} />} held={
         <GestureDetector gesture={Gesture.Simultaneous(drag, pinch)}>
           <View style={{ width, height, alignSelf: 'center', marginTop: 8 }} testID="frame" accessible accessibilityRole="adjustable" accessibilityLabel="Your photo in its frame"
             accessibilityActions={[{ name: 'increment', label: 'Closer' }, { name: 'decrement', label: 'Further away' }]}
@@ -194,6 +195,7 @@ export default function New() {
   const fit = (w: number, h: number) => Math.round(Math.min(win.width - 32, 600, (win.height * 0.5 * w) / h));
   const sw = stand ? fit(stand.width(), stand.height()) : 0, sh = stand ? Math.round((sw * stand.height()) / stand.width()) : 0;
   const keep = () => {
+    if (performance.now() - arrived.current < 450) return; // the second half of a double tap on Make the chart, which was in the same place
     if (!room) { router.push('/pro'); return; }
     if (pattern && attempt(() => addPattern({ ...pattern, name: tidyName(name) || pattern.name }), "Couldn't keep the pattern")) {
       // Not when the background they asked to leave out is still in it: that is no success to be asked about.

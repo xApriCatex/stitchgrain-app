@@ -11,7 +11,7 @@ import New from '@/app/new';
 import PatternPage from '@/app/pattern/[id]';
 import type { Pattern } from '@/lib/model';
 import { type Asked, noteLeft } from '@/lib/rate';
-import { getData, markStitches, removePattern, replaceAll, setSetting } from '@/lib/store';
+import { getData, markStitches, replaceAll, setSetting } from '@/lib/store';
 import * as photo from '@/lib/photo';
 import * as work from '@/lib/work';
 
@@ -59,7 +59,7 @@ const keepOne = async () => {
   await act(async () => { router.push('/new'); });
   await settle(1000);
   await fireEvent.press(button('Choose a photo')); await settle(1000);
-  await fireEvent.press(button('Make the chart')); await settle(200);
+  await fireEvent.press(button('Make the chart')); await settle(700);
   await fireEvent.press(button('Keep this pattern')); await settle(100);
 };
 const goMarking = async () => { await act(async () => { router.push('/pattern/pattern1'); }); await settle(600); await fireEvent.press(screen.getByRole('radio', { name: 'Mark stitches' })); };
@@ -180,7 +180,7 @@ test('fault (c): a chart that still has the background they asked to leave out i
   await open();
   await act(async () => { router.push('/new'); }); await settle(1000);
   await fireEvent.press(button('Choose a photo')); await settle(1000);
-  await fireEvent.press(button('Make the chart')); await settle(200);
+  await fireEvent.press(button('Make the chart')); await settle(700);
   await fireEvent.press(screen.getByRole('radio', { name: 'Leave it bare' })); await settle(200);
   expect(screen.getByText(/the background is still in the chart/)).toBeTruthy();
   await fireEvent.press(button('Keep this pattern')); await settle(20_000);

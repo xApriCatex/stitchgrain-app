@@ -151,3 +151,12 @@ test('43ch: a change made on the empty stand-in is refused once, when the patter
   expect(store.getData().settings.onboarded).toBe(true);
   expect(Object.keys(store.getData().patterns)).toEqual(['pattern1']);
 });
+
+test('a restore keeps this phone\'s own note of the ratings it has asked for, and brings none from the file', () => {
+  const { store } = fresh();
+  store.addPattern(make('pattern1'));
+  store.setSetting('rateAsked', 1);
+  store.replaceAll({ patterns: {}, done: {}, settings: { onboarded: true, rateAsked: 2 } });
+  expect(store.getData().settings).toEqual({ onboarded: true, rateAsked: 1 });
+  expect(fresh().store.getData().settings).toEqual({ onboarded: true, rateAsked: 1 });
+});

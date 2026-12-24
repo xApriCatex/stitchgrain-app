@@ -132,6 +132,12 @@ driver_never_started() {
   [ -n "$L" ] && tail -3 "$L" | grep -q "XCUITest driver status check"
 }
 
+# How often the flow just run finished this step, by the robot's own log (the console names only the flow).
+steps_done() {
+  local L; L="$(find "$OUT/$F" -name maestro.log 2>/dev/null | head -1)"
+  if [ -n "$L" ]; then grep -cF "onCommandFinished: $1 COMPLETED" "$L"; else echo 0; fi
+}
+
 # A crash report written since this run began: then a failure is the app's, whatever else died with it (43gd).
 crashed() { sleep 5; [ -n "$(find "$HOME/Library/Logs/DiagnosticReports" -type f -newer "$OUT/.started" -iname "*$NAME*" 2>/dev/null)" ]; }
 booted() { xcrun simctl list devices | grep "$UDID" | grep -q "(Booted)"; }
@@ -272,7 +278,7 @@ for F in $FLOWS; do
       check_rows "holds one whole pattern with no marks" "1|1|1|1;" "select count(*), json_extract(json,'$.w') = 120, length(json_extract(json,'$.cells')) = json_extract(json,'$.w') * json_extract(json,'$.h'), json_array_length(json,'$.threads') between 5 and 20 from item where kind = 'pattern'" || { FAILED=1; break; }
       check_rows "has an empty progress row of the right length" "1|1;" "select length(replace(trim(d.json,'\"'),'0','')) = 0, length(trim(d.json,'\"')) = (length(json_extract(p.json,'$.cells')) + 3) / 4 from item d join item p on p.id = d.id and p.kind = 'pattern' where d.kind = 'done'" || { FAILED=1; break; }
       # The steps only the new version has must have run: a branch skipped by mistake proves nothing. They make the chart twice.
-      if [ "$NEW_BUILD" = yes ] && [ "$(grep -c 'Tap on "Make the chart".*COMPLETED' "$OUT/$F.console")" -lt 2 ]; then
+      if [ "$NEW_BUILD" = yes ] && [ "$(steps_done 'Tap on "Make the chart"')" -lt 2 ]; then
         echo "FAILED: the steps for the new version in $F did not run"; FAILED=1; break
       fi
       # Before 1.1.0 nothing was noted about asking.

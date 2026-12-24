@@ -57,7 +57,7 @@ afterEach(() => { jest.useRealTimers(); });
 const scroller = (name: string) => { let up = screen.getByText(name).parent; while (up && !/ScrollView/.test(String(up.type))) up = up.parent; return up; };
 
 /** From the page with the photo in its frame to the finished chart. */
-const toChart = async () => { await fireEvent.press(button('Make the chart')); await settle(100); };
+const toChart = async () => { await fireEvent.press(button('Make the chart')); await settle(700); };
 
 test('one tap on the welcome page opens the photos, and only once', async () => {
   setSetting('onboarded', false);
@@ -168,6 +168,21 @@ test("each page's one main button is always in view, and the chart page starts a
   await toChart();
   expect(scroller('Size')).not.toBeNull();
   expect(scroller('Size')).not.toBe(before); // a scrolling part of its own, not the last page's left half way down
+});
+
+test('a double tap on Make the chart does not also keep the chart, unseen', async () => {
+  await open('/new?pick=1');
+  await settle(1500);
+  await toChart();
+  await fireEvent.press(button('Back to the photo'));
+  await settle(1000);
+  await fireEvent.press(button('Make the chart')); // made already, so Keep is ready at once and in the same place
+  await settle(200);
+  await fireEvent.press(button('Keep this pattern'));
+  await settle(500);
+  expect(getData().patterns).toEqual({});
+  await fireEvent.press(button('Keep this pattern'));
+  expect(Object.values(getData().patterns)).toHaveLength(1);
 });
 
 test('Keep is outside the scrolling part, saves the pattern and goes on to it; Back from there is the list', async () => {
