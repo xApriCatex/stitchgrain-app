@@ -9,6 +9,7 @@ import RootLayout from '@/app/_layout';
 import Home from '@/app/index';
 import New from '@/app/new';
 import PatternPage from '@/app/pattern/[id]';
+import type { Pattern } from '@/lib/model';
 import { type Asked, noteLeft } from '@/lib/rate';
 import { getData, markStitches, removePattern, replaceAll, setSetting } from '@/lib/store';
 import * as photo from '@/lib/photo';
@@ -48,7 +49,7 @@ let onApp: ((s: string) => void)[] = [];
 const refuse = { rate: false, all: false };
 /** Saved patterns as an earlier start left them: this many stitches done, and what was noted about asking. */
 function before(done: number | null, rateAsked?: Asked) {
-  const patterns = done === null ? {} : { pattern1: { id: 'pattern1', name: 'Biscuit', made: '2026-12-22', w: 60, h: 60, cells: 'A'.repeat(3600), threads: ['310'], count: 14 } };
+  const patterns: Record<string, Pattern> = done === null ? {} : { pattern1: { id: 'pattern1', name: 'Biscuit', made: '2026-12-22', w: 60, h: 60, cells: 'A'.repeat(3600), threads: ['310'], count: 14 } };
   replaceAll({ patterns, done: done === null ? {} : { pattern1: '0'.repeat(900) }, settings: { onboarded: true } });
   if (done) markStitches('pattern1', cells(0, done), true);
   setSetting('rateAsked', rateAsked);
@@ -204,7 +205,7 @@ test('updating from 1.0.1: nobody is asked on opening, and what the old version 
     await open();
     await settle(180_000);
     expect([done, asked(), mockAsk.mock.calls.length]).toEqual([done, is, 0]);
-    screen.unmount();
+    await screen.unmount();
   }
 });
 
