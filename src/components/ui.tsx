@@ -31,14 +31,14 @@ export function useClock(ms: number): number {
 export const HEADING_MAX = 1.6;
 
 export function Screen({ children, edges = ['top', 'left', 'right'], footer, held }: {
-  /** Stays put above the scrolling part, for something moved by dragging it. */ held?: ReactNode; children: ReactNode; edges?: ('top' | 'left' | 'right' | 'bottom')[]; footer?: ReactNode;
+  /** Stays put above the scrolling part, for something moved by dragging it. */ held?: ReactNode; /** Always in view below it: the page's one main action. */ children: ReactNode; edges?: ('top' | 'left' | 'right' | 'bottom')[]; footer?: ReactNode;
 }) {
   const st = useSt();
   return (
     <SafeAreaView style={st.screen} edges={edges}>
       {held}
       <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets contentContainerStyle={[st.scroll, footer ? { paddingBottom: 24 } : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-      {footer}
+      {footer ? <View style={st.foot}><View style={st.footIn}>{footer}</View></View> : null}
     </SafeAreaView>
   );
 }
@@ -196,6 +196,8 @@ export function Group({ children }: { children: ReactNode }) {
 export const useSt = themed(c => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.bg },
   scroll: { padding: S.m, paddingBottom: 140, gap: S.m, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  foot: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, paddingHorizontal: S.m, paddingVertical: 10 },
+  footIn: { maxWidth: 640 - 2 * S.m, width: '100%', alignSelf: 'center' },
   title: { fontFamily: F.serif, fontSize: 32, lineHeight: 40, fontWeight: '600', color: c.text, marginTop: S.s },
   h2: { fontFamily: F.serif, fontSize: 21, lineHeight: 27, fontWeight: '600', color: c.text, marginTop: S.s },
   body: { fontFamily: F.sans, fontSize: 17, lineHeight: 24, color: c.text },

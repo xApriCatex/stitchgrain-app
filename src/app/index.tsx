@@ -24,7 +24,8 @@ export default function Home() {
   if (readFailed) return <Screen><Title>Couldn&apos;t open your patterns</Title><Body>{CANT_OPEN}</Body><Button label="Try again" big onPress={() => { retryRead(); }} /></Screen>;
   if (!d.settings.onboarded) return <Redirect href="/welcome" />;
   const all = listed(d);
-  const make = () => router.push('/new');
+  // The empty list's button says Choose a photo, so that is what it does.
+  const make = () => { if (all.length) router.push('/new'); else router.push({ pathname: '/new', params: { pick: '1' } }); };
   return (
     <ListScreen data={all} keyOf={(p) => p.id} row={(p) => <PatternCard p={p} done={d.done[p.id]} />}
       head={<View style={{ gap: S.m }}>

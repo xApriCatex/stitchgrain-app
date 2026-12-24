@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { CutOut } from '../../modules/cut-out';
 import type { Picture } from './chart';
+import { type Box, boxOf } from './frame';
 import { dropTemp } from './temp';
 import { AppError } from './error-words';
 
@@ -99,6 +100,13 @@ export function stitchesIn(mask: SkImage, crop: Crop, p: Picture, wide: number):
   let n = 0;
   for (let i = 0; i < out.length; i++) if (g[i * 3] > 127) { out[i] = 1; n++; }
   return n > out.length * 0.03 ? out : null;
+}
+
+/** Where in the photo the subject is; null when there is hardly any of it. */
+export function boxIn(mask: SkImage): Box | null {
+  const w = 96, h = Math.max(1, Math.round((w * mask.height()) / mask.width()));
+  const g = sample(mask, { x: 0, y: 0, w: mask.width(), h: mask.height() }, w, h, 2);
+  return boxOf(Uint8Array.from({ length: w * h }, (_, i) => (g[i * 3] > 127 ? 1 : 0)), w, h);
 }
 
 /** The main subject, found on the phone by Apple's own cut-out (iOS 17 and later); null when there is none to find. */
