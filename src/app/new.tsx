@@ -93,7 +93,7 @@ export default function New() {
       return chartOf(px, Number(wide), most, only ?? undefined).then((chart) => ({ key, cut, chart, missed: only === null }));
     })
       .then((next) => { if (next && turn.current === mine) { setMade(next); setFailed(null); } })
-      .catch((e) => { console.warn('chart', e); if (turn.current === mine) setFailed(key); });
+      .catch((e) => { console.warn('chart', e); noteTrouble(); if (turn.current === mine) setFailed(key); });
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the key names everything the chart depends on
 
   // VoiceOver does not read a change on the page by itself (a live region is Android's).
@@ -117,7 +117,7 @@ export default function New() {
         if (near) setAt((a) => (a.by === 'start' ? { ...near, by: 'page' } : a));
       }).catch((e) => console.warn('subject', e)); // the photo simply stays framed whole
       setFrame('whole'); setImg(next.img); setAt(START); setStep('frame'); setMade(null);
-    } catch (e) { noteTrouble(); notify("Couldn't open the photo", errorWords(e)); }
+    } catch (e) { notify("Couldn't open the photo", errorWords(e)); }
     finally { if (request.current === asked) setOpening(false); }
   };
   const choose = () => { if (!opening) void open(); };

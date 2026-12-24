@@ -1,21 +1,90 @@
-// The rating question after the first pattern is kept: on the list only, once, and not lost by leaving the list too soon.
-import { askAfterKeeping, noteFirstKept } from '../rate';
+// The rating moment by itself (lib/rate.ts): what may change while the phone is being asked, and what the phone may refuse.
+// components/__tests__/rating.test.tsx has the same rules in the real pages.
+import { makeBackup, readBackup } from '../backup';
+import { blank, checkData, type Data, mark, noneDone, type Pattern } from '../model';
+import { type Asked, askNow, noteKept, noteLeft, noteMarked, noteTrouble } from '../rate';
 
-const mockAsk = jest.fn(async () => undefined);
-const mockReady = { wait: async () => true };
-jest.mock('expo-store-review', () => ({ isAvailableAsync: () => mockReady.wait(), requestReview: () => mockAsk() }));
-jest.mock('react-native', () => ({ AppState: { currentState: 'active' } }));
+const mockAsk = jest.fn(async () => {});
+const mockPhone = { ready: async () => true, state: 'active' };
+jest.mock('expo-store-review', () => ({ isAvailableAsync: () => mockPhone.ready(), requestReview: () => mockAsk() }));
+jest.mock('react-native', () => ({ AppState: { get currentState() { return mockPhone.state; } } }));
 
-test('asked once, after a pattern was kept, while the person is on the list', async () => {
-  await askAfterKeeping(() => true);
-  expect(mockAsk).not.toHaveBeenCalled(); // nothing kept yet
-  noteFirstKept();
+const p: Pattern = { id: 'pattern1', name: 'Biscuit', made: '2026-12-22', w: 60, h: 60, cells: 'A'.repeat(3600), threads: ['310'], count: 14 };
+const some = (n: number) => mark(p, noneDone(p), Array.from({ length: n }, (_, i) => i), true);
+let d: Data, saved: Asked[];
+const save = (n: Asked) => { d = { ...d, settings: { ...d.settings, rateAsked: n } }; saved.push(n); return true; };
+const ask = (still = () => true) => askNow(() => d, save, still);
+beforeEach(() => {
+  d = { ...blank(), patterns: { pattern1: p }, done: { pattern1: some(0) }, settings: { onboarded: true, rateAsked: 0 } };
+  saved = []; mockPhone.ready = async () => true; mockPhone.state = 'active';
+  mockAsk.mockReset().mockResolvedValue(undefined);
+  noteLeft();
+});
+
+test('nothing earned, nothing asked; one success, one question', async () => {
+  await ask();
+  expect(mockAsk).not.toHaveBeenCalled();
+  noteKept('pattern1');
+  await Promise.all([ask(), ask(), ask()]);
+  await ask();
+  expect([mockAsk.mock.calls.length, saved]).toEqual([1, [1]]);
+});
+
+test('anything that changes while the phone is being asked stops it', async () => {
+  const meanwhile: [string, () => void][] = [
+    ['the page was left', () => { here = false; }], ['the app was left', () => { mockPhone.state = 'inactive'; }], ['something failed', noteTrouble],
+    ['the pattern was deleted', () => { d = { ...d, patterns: {}, done: {} }; }], ['it was asked by another way', () => { d = { ...d, settings: { ...d.settings, rateAsked: 1 } }; }],
+  ];
   let here = true;
-  mockReady.wait = async () => { here = false; return true; };
-  await askAfterKeeping(() => here);
-  expect(mockAsk).not.toHaveBeenCalled(); // left while the phone was being asked
-  mockReady.wait = async () => true;
-  await askAfterKeeping(() => true);
-  await askAfterKeeping(() => true);
+  for (const [what, change] of meanwhile) {
+    here = true; mockPhone.state = 'active';
+    d = { ...d, patterns: { pattern1: p }, done: { pattern1: some(0) }, settings: { onboarded: true, rateAsked: 0 } };
+    noteKept('pattern1');
+    mockPhone.ready = async () => { change(); return true; };
+    await ask(() => here);
+    expect([what, mockAsk.mock.calls.length, saved]).toEqual([what, 0, []]);
+    noteLeft();
+  }
+});
+
+test('a prompt the phone could not put up was not asked: the note is taken back, and the next success asks', async () => {
+  noteKept('pattern1');
+  mockAsk.mockRejectedValueOnce(new Error('no window'));
+  await ask();
+  expect([d.settings.rateAsked, saved]).toEqual([0, [1, 0]]);
+  await ask();
   expect(mockAsk).toHaveBeenCalledTimes(1);
+  noteKept('pattern1');
+  await ask();
+  expect([mockAsk.mock.calls.length, d.settings.rateAsked]).toEqual([2, 1]);
+});
+
+test("either clock ends the moment: the phone's own set on by hours, or the steady one", async () => {
+  const wall = jest.spyOn(Date, 'now'), t = Date.now();
+  noteKept('pattern1');
+  wall.mockReturnValue(t + 3 * 3600_000);
+  await ask();
+  wall.mockRestore();
+  noteKept('pattern1');
+  const steady = performance.now();
+  jest.spyOn(performance, 'now').mockReturnValue(steady + 121_000);
+  await ask();
+  expect(mockAsk).not.toHaveBeenCalled();
+});
+
+test('every further hundred stitches is a success of its own', async () => {
+  const step = async (from: number, to: number) => { d = { ...d, done: { pattern1: some(to) } }; noteMarked(d, 'pattern1', from); mockPhone.ready = async () => true; await ask(); return mockAsk.mock.calls.length; };
+  expect(await step(0, 99)).toBe(0);
+  mockAsk.mockRejectedValueOnce(new Error('no window')); // the hundredth is missed
+  expect(await step(99, 110)).toBe(1);
+  expect(await step(110, 199)).toBe(1);
+  expect(await step(199, 200)).toBe(2);
+});
+
+test('the note is about this phone: a backup leaves it out, so 1.0.1 can still read one, and a damaged one is set aside', () => {
+  d.settings.rateAsked = 1;
+  expect(JSON.parse(makeBackup(d)).settings).toEqual({ onboarded: true });
+  expect(readBackup(makeBackup(d)).next.settings).toEqual({ onboarded: true });
+  expect(checkData({ settings: { onboarded: true, rateAsked: 2 } })).toMatchObject({ data: { settings: { rateAsked: 2 } }, bad: [] });
+  for (const v of [3, -1, 0.5, '1', null]) expect(checkData({ settings: { rateAsked: v } }).bad).toEqual([{ list: 'settings', id: 'rateAsked' }]);
 });

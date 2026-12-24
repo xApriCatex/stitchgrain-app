@@ -64,7 +64,9 @@ function due(d: Data): Asked {
   const done = count(d, m.id);
   if (done < m.need) return 0; // deleted (-1) or taken back
   const n: Asked = done >= MANY ? 2 : 1;
-  return n > used(d) ? n : 0;
+  if (n > used(d)) return n;
+  moment = null; // asked for a success like this one before
+  return 0;
 }
 
 let asking = false;
