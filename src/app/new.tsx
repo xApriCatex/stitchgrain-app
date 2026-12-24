@@ -29,7 +29,7 @@ const OPENING = 'Opening the photo…';
 const PHOTOS = 'Opening your photos…';
 const BROKE = "The chart couldn't be made. Nothing was lost.";
 const MISSED = 'The main subject is hardly in this frame, so the background is still in the chart. Go back and frame the subject to leave the background bare.';
-const CLOSED = 'Framed on the main subject. Tap Whole for all of the photo, or drag and pinch to change it.';
+const CLOSED = 'Framed on the main subject. Tap Whole for the whole photo, or drag and pinch.';
 const THREADS = [10, 20, 30, 40];
 /** The frame's middle, as a share of the photo, and who put it there: the page may move it only until the person has. */
 type At = { zoom: number; x: number; y: number; by: 'start' | 'page' | 'person' };
@@ -153,7 +153,7 @@ export default function New() {
   }
 
   if (step === 'frame') {
-    const k = crop.w / crop.h, width = Math.min(win.width - 32, 600, win.height * (big ? 0.36 : 0.5) * k), height = width / k;
+    const k = crop.w / crop.h, width = Math.min(win.width - 32, 600, win.height * (big ? 0.36 : win.height < 720 ? 0.44 : 0.5) * k), height = width / k;
     const part = width / crop.w; // points for each pixel of the photo
     const nudge = (dx: number, dy: number) => setAt((a) => ({ zoom: a.zoom, by: 'person', x: (crop.x + crop.w / 2 - dx / part) / img.width(), y: (crop.y + crop.h / 2 - dy / part) / img.height() }));
     const zoomTo = (z: number) => setAt({ by: 'person', zoom: Math.max(1, Math.min(6, z)), x: (crop.x + crop.w / 2) / img.width(), y: (crop.y + crop.h / 2) / img.height() });

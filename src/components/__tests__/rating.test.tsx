@@ -199,6 +199,18 @@ test('a pattern that could not be saved is followed by its message and no questi
   expect(mockAsk).not.toHaveBeenCalled();
 });
 
+test('something that fails right after a success ends the moment: its message is not followed by the question', async () => {
+  before(null);
+  await open();
+  await keepOne();
+  await fireEvent.press(screen.getByRole('radio', { name: 'Mark stitches' }));
+  refuse.all = true;
+  await stroke(0, 5);
+  refuse.all = false;
+  await settle(20_000);
+  expect(mockAsk).not.toHaveBeenCalled();
+});
+
 test('updating from 1.0.1: nobody is asked on opening, and what the old version used up is written down', async () => {
   for (const [done, is] of [[null, 0], [0, 0], [99, 0], [150, 1], [2500, 2]] as const) {
     before(done, undefined);

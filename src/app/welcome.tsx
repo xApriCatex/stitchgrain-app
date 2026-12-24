@@ -13,7 +13,7 @@ export default function Welcome() {
   const go = () => { if (attempt(() => setSetting('onboarded', true))) { router.replace('/'); router.push({ pathname: '/new', params: { pick: '1' } }); } };
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']} footer={<Button label="Choose a photo" big onPress={go} />}>
-      <ChartStill pattern={SAMPLE} done={SAMPLE_DONE} width={Math.round(Math.min(width - 32, height * (height < 720 ? 0.42 : 0.5), 460))} label="A photo of a cat as a cross-stitch chart, half of it stitched" />
+      <ChartStill pattern={SAMPLE} done={SAMPLE_DONE} width={Math.round(Math.min(width - 32, height * (height < 720 ? 0.36 : 0.5), 460))} label="A photo of a cat as a cross-stitch chart, half of it stitched" />
       <Title>Stitch your own photo.</Title>
       <Body>Choose a clear, bright photo: a pet, a face close up, a house. Stitchgrain picks the DMC threads, draws the chart and works out what to buy.</Body>
       <Body>Mark stitches as you go, and the picture fills in with colour.</Body>
