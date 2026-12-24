@@ -167,7 +167,7 @@ test("each page's one main button is always in view, and the chart page starts a
   const before = scroller('Choose another photo');
   await toChart();
   expect(scroller('Size')).not.toBeNull();
-  expect(scroller('Size')).not.toBe(before); // a scrolling part of its own, not the last page's left half way down
+  expect(scroller('Size') === before).toBe(false); // a scrolling part of its own, not the last page's left half way down
 });
 
 test('a double tap on Make the chart does not also keep the chart, unseen', async () => {
