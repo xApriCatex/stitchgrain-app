@@ -121,6 +121,7 @@ check_rows() {
 CELLS_SQL="select id, json_extract(json,'$.cells') from item where kind = 'pattern'"
 DONE_SQL="select id, json from item where kind = 'done'"
 PATTERN_SQL="select id, json from item where kind = 'pattern'"
+ASKED_SQL="select json from item where kind = 'setting' and id = 'rateAsked'"
 CELLS="none yet"; DONE="none yet"; PATTERN="none yet"  # what the app stored after one flow, compared after the next
 
 # Maestro's helper on the phone never answering at all (its log ends still polling "XCUITest driver status check",
@@ -222,13 +223,15 @@ for F in $FLOWS; do
   fi
   FLOW="$HERE/flows/$F.yaml"
   echo "==== $F ===="
+  # Which app this flow meets: "no" is the version on the store, whose first pages are not the new ones (00 and 01 say where).
+  NEW_BUILD=yes; if [ -n "$OLD_APP" ] && [ "$UPDATED" = 0 ]; then NEW_BUILD=no; fi
   if [ ! -f "$FLOW" ]; then echo "FAILED: flow $F.yaml is missing"; FAILED=1; continue; fi
   [ "$F" != 00-pick-photo ] || touch "$OUT/.picking"
   VERDICT=fail
   for TRY in 1 2; do
     # 01 goes on in the app 00 left open with the photo in it.
     case "$F" in 01-*) ;; *) close_app || { FAILED=1; CODE=1; break; } ;; esac
-    maestro --device "$UDID" test "$FLOW" \
+    maestro --device "$UDID" test "$FLOW" -e NEW_BUILD=$NEW_BUILD \
       --test-output-dir="$OUT/$F" --debug-output="$OUT/$F/debug" --flatten-debug-output \
       --format=JUNIT --output="$OUT/$F.xml" 2>&1 | tee "$OUT/$F.console"
     CODE=${PIPESTATUS[0]}  # the console is kept: a driver that never starts leaves its words only there
@@ -268,12 +271,21 @@ for F in $FLOWS; do
     01-*)
       check_rows "holds one whole pattern with no marks" "1|1|1|1;" "select count(*), json_extract(json,'$.w') = 120, length(json_extract(json,'$.cells')) = json_extract(json,'$.w') * json_extract(json,'$.h'), json_array_length(json,'$.threads') between 5 and 20 from item where kind = 'pattern'" || { FAILED=1; break; }
       check_rows "has an empty progress row of the right length" "1|1;" "select length(replace(trim(d.json,'\"'),'0','')) = 0, length(trim(d.json,'\"')) = (length(json_extract(p.json,'$.cells')) + 3) / 4 from item d join item p on p.id = d.id and p.kind = 'pattern' where d.kind = 'done'" || { FAILED=1; break; }
+      # The steps only the new version has must have run: a branch skipped by mistake proves nothing. They make the chart twice.
+      if [ "$NEW_BUILD" = yes ] && [ "$(grep -c 'Tap on "Make the chart".*COMPLETED' "$OUT/$F.console")" -lt 2 ]; then
+        echo "FAILED: the steps for the new version in $F did not run"; FAILED=1; break
+      fi
+      # Before 1.1.0 nothing was noted about asking.
+      [ "$NEW_BUILD" = no ] || check_rows "noted exactly one ask for a rating, after the kept pattern" "1;" "$ASKED_SQL" || { FAILED=1; break; }
       CELLS="$(sql "$CELLS_SQL")" ;;
     02-*)
       check_rows "holds the stitches marked by finger" "1;" "select length(replace(trim(json,'\"'),'0','')) > 2 from item where kind = 'done'" || FAILED=1
       check_rows "still holds the same chart" "$CELLS" "$CELLS_SQL" || FAILED=1
+      [ "$NEW_BUILD" = no ] || check_rows "asked for no second rating after a few marks" "1;" "$ASKED_SQL" || FAILED=1
       DONE="$(sql "$DONE_SQL")" ;;
     03-*)
+      # Updated from 1.0.1: a pattern with a few stitches marked used up no question there, and opening the app asks none.
+      [ -z "$OLD_APP" ] || check_rows "shows no rating asked for on opening after the update" "0;" "$ASKED_SQL" || FAILED=1
       check_rows "has the swapped thread, and the marks untouched" "1|1;" "select (select json like '%\"3843\"%' from item where kind = 'pattern'), (select length(replace(trim(json,'\"'),'0','')) > 2 from item where kind = 'done')" || FAILED=1
       check_rows "keeps every mark where it was" "$DONE" "$DONE_SQL" || FAILED=1
       check_rows "keeps every stitch where it was" "$CELLS" "$CELLS_SQL" || FAILED=1

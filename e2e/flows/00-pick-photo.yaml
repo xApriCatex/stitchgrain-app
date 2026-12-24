@@ -1,4 +1,6 @@
-# First launch from nothing: the welcome, then a photo tapped in the phone's own picker. It ends at that tap, so nothing
+# First launch from nothing: the welcome, one tap on "Choose a photo", then a photo tapped in the phone's own picker, which must
+# have opened by itself. The upgrade run also takes this flow through the version on the store, where run.sh says NEW_BUILD=no: up
+# to 1.0.1 the button led to a second page with the same button. It ends at the tap on the photo, so nothing
 # reads the screen while Apple hands the photo over; run.sh waits for the photo itself, then runs 01 in the same open app.
 appId: app.stitchgrain
 name: A photo is picked
@@ -16,12 +18,15 @@ name: A photo is picked
     timeout: 20000
 - waitForAnimationToEnd
 - tapOn: "Choose a photo"
-- extendedWaitUntil:
-    visible: "Start with a photo"
-    timeout: 15000
-- waitForAnimationToEnd
-- takeScreenshot: 02-start
-- tapOn: "Choose a photo"
+- runFlow:
+    when:
+      true: ${NEW_BUILD == 'no'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Start with a photo"
+          timeout: 15000
+      - waitForAnimationToEnd
+      - tapOn: "Choose a photo"
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 02b-picker

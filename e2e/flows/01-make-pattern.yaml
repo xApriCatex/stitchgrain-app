@@ -1,4 +1,6 @@
-# Goes on in the app 00 left open, on the page with the photo in its frame: the chart, and the pattern kept.
+# Goes on in the app 00 left open, on the page with the photo in its frame: the chart, Back to the photo and the chart again, and
+# the pattern kept with the button that is in view without scrolling. Then the pause in which Apple's rating question is asked for.
+# The upgrade run takes the version on the store through it too (NEW_BUILD=no, see 00), which has none of those.
 # run.sh then checks the app's own database holds it, with real DMC threads.
 appId: app.stitchgrain
 name: A photo becomes a kept pattern
@@ -14,14 +16,55 @@ name: A photo becomes a kept pattern
     timeout: 90000
 - waitForAnimationToEnd
 - takeScreenshot: 04-chart
-- scrollUntilVisible:
-    element: "Keep this pattern"
-    direction: DOWN
-    timeout: 20000
-- waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${NEW_BUILD == 'no'}
+    commands:
+      - scrollUntilVisible:
+          element: "Keep this pattern"
+          direction: DOWN
+          timeout: 20000
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${NEW_BUILD == 'yes'}
+    commands:
+      # Nothing has scrolled: the button is simply there.
+      - assertVisible:
+          text: "Keep this pattern"
+          enabled: true
+      # The phone's own back button goes back to the photo, not out of the page.
+      - tapOn:
+          id: "BackButton"
+      - extendedWaitUntil:
+          visible: "Make the chart"
+          timeout: 15000
+      - assertVisible: "Your photo in its frame"
+      - waitForAnimationToEnd
+      - tapOn: "Make the chart"
+      - extendedWaitUntil:
+          visible: ".* by .* stitches, .* threads.*"
+          timeout: 90000
+      - waitForAnimationToEnd
 - tapOn: "Keep this pattern"
 - extendedWaitUntil:
     visible: ".*stitches left. Pinch to zoom.*"
     timeout: 30000
+# Three quiet seconds on the kept chart is when the app asks for a rating. iOS decides itself whether it shows the question, so it is
+# closed if it came and never required; run.sh checks that the app noted exactly one ask.
+- runFlow:
+    when:
+      true: ${NEW_BUILD == 'yes'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Not Now"
+          timeout: 12000
+          optional: true
+- takeScreenshot: 05a-quiet-moment
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - tapOn: "Not Now"
 - waitForAnimationToEnd
 - takeScreenshot: 05-pattern
