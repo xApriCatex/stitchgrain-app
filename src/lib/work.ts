@@ -5,20 +5,20 @@ import { createWorkletRuntime, runOnRuntimeAsync, type WorkletRuntime } from 're
 import { makeChart, type Picture } from './chart';
 import { DMC } from './dmc';
 
-/** The chart in plain lists, which cross between threads safely. */
-export type Made = { w: number; h: number; cells: number[]; codes: string[]; light: number; busy: number };
-type Job = { w: number; h: number; rgb: number[]; wide: number; most: number; mask: number[] | null };
+/** The pixels and the stitches cross between the threads as blocks of memory: as plain lists they were near a million separate values. */
+export type Made = { w: number; h: number; cells: Int16Array; codes: string[]; light: number; busy: number };
+type Job = { w: number; h: number; rgb: Uint8Array | Uint8ClampedArray; wide: number; most: number; mask: Uint8Array | null };
 
 function run(job: Job, threads: typeof DMC): Made {
   'worklet';
-  const c = makeChart({ w: job.w, h: job.h, rgb: Uint8Array.from(job.rgb) }, threads, { wide: job.wide, most: job.most, mask: job.mask ? Uint8Array.from(job.mask) : undefined });
-  return { w: c.w, h: c.h, cells: Array.from(c.cells), codes: c.threads.map((i) => threads[i].code), light: c.light, busy: c.busy };
+  const c = makeChart({ w: job.w, h: job.h, rgb: job.rgb }, threads, { wide: job.wide, most: job.most, mask: job.mask ?? undefined });
+  return { w: c.w, h: c.h, cells: c.cells, codes: c.threads.map((i) => threads[i].code), light: c.light, busy: c.busy };
 }
 
 let room: WorkletRuntime | null = null;
 
 export async function chartOf(p: Picture, wide: number, most: number, mask?: Uint8Array): Promise<Made> {
-  const job: Job = { w: p.w, h: p.h, rgb: Array.from(p.rgb), wide, most, mask: mask ? Array.from(mask) : null };
+  const job: Job = { w: p.w, h: p.h, rgb: p.rgb, wide, most, mask: mask ?? null };
   if (Platform.OS === 'web' || process.env.NODE_ENV === 'test') {
     await new Promise((r) => setTimeout(r, 30)); // the browser preview has no second thread: let "Working…" show first
     return run(job, DMC);

@@ -66,12 +66,25 @@ function sample(img: SkImage, crop: Crop, w: number, h: number, k: number): Uint
   const px = s.makeImageSnapshot().readPixels(0, 0, { width: W, height: H, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul });
   if (!px) throw new AppError(PHOTO_FAILED);
   const out = new Uint8Array(w * h * 3), n = k * k;
-  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++) for (let j = 0; j < 3; j++) {
-    let a = 0;
-    for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) a += px[((y * k + v) * W + x * k + u) * 4 + j];
-    out[o++] = Math.round(a / n);
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 3) {
+    let r = 0, g = 0, b = 0;
+    for (let v = 0; v < k; v++) for (let u = 0, q = ((y * k + v) * W + x * k) * 4; u < k; u++, q += 4) { r += px[q]; g += px[q + 1]; b += px[q + 2]; }
+    out[o] = r / n + 0.5; out[o + 1] = g / n + 0.5; out[o + 2] = b / n + 0.5; // stored whole, so this rounds
   }
   return out;
+}
+
+/** The same part of the photo in plain squares, one a stitch. Quick to draw: it stands in for the chart while that is made. */
+export function squares(img: SkImage, crop: Crop, wide: number): SkImage | null {
+  const h = Math.max(1, Math.round((wide * crop.h) / crop.w)), s = Skia.Surface.Make(wide, h);
+  if (!s) return null;
+  const c = s.getCanvas();
+  c.clear(Skia.Color('white'));
+  c.scale(wide / crop.w, h / crop.h);
+  c.translate(-crop.x, -crop.y);
+  c.drawImageOptions(img, 0, 0, FilterMode.Linear, MipmapMode.Linear);
+  s.flush();
+  return s.makeImageSnapshot();
 }
 
 /** The chosen part of the photo at four pixels a stitch each way, which is plenty for the chart to average. */

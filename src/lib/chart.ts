@@ -120,7 +120,7 @@ function spread(lab: Lab): Float64Array {
 /**
  * wrong(), squared, for one colour against every thread in `T`, written into `out` from `at` on. The same formula: the angles
  * between hues are taken from their directions, not through sines and arctangents, because on a phone each of those costs as much as
- * forty sums, and this runs hundreds of thousands of times a chart. chart.test.ts holds it to wrong().
+ * forty sums, and this runs hundreds of thousands of times a chart. chart-speed.test.ts holds it to wrong().
  */
 export function wrongs(L1: number, a1: number, b1: number, T: Float64Array, out: Float32Array, at: number) {
   const c1 = Math.sqrt(a1 * a1 + b1 * b1), weak = c1 < 6 ? 1 : c1 > 14 ? 0 : (14 - c1) / 8, green1 = (a1 < 0 ? 3 * a1 : 0) - 2;
