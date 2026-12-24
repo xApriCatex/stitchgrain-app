@@ -31,6 +31,9 @@ const BROKE = "The chart couldn't be made. Nothing was lost.";
 const MISSED = 'The main subject is hardly in this frame, so the background is still in the chart. Go back and frame the subject to leave the background bare.';
 const CLOSED = 'Framed on the main subject. Tap Whole for all of the photo, or drag and pinch to change it.';
 const THREADS = [10, 20, 30, 40];
+/** The frame's middle, as a share of the photo, and who put it there: the page may move it only until the person has. */
+type At = { zoom: number; x: number; y: number; by: 'start' | 'page' | 'person' };
+const START: At = { zoom: 1, x: 0.5, y: 0.5, by: 'start' };
 
 /** Width over height of the frame. A very long photo is trimmed to one that still makes a sensible chart. */
 const shapeOf = (f: Frame, img: SkImage) => (f === 'square' ? 1 : f === 'tall' ? 0.8 : f === 'wide' ? 1.25 : Math.max(0.5, Math.min(2, img.width() / img.height())));
@@ -42,10 +45,9 @@ export default function New() {
   const win = useWindowDimensions();
   const [img, setImg] = useState<SkImage | null>(null);
   const [mask, setMask] = useState<SkImage | null>(null); // the subject, once the phone has found one
-  const [closed, setClosed] = useState(false); // the page framed the subject by itself, and nobody has moved it since
   const [ground, setGround] = useState<'keep' | 'leave'>('keep');
   const [frame, setFrame] = useState<Frame>('whole');
-  const [at, setAt] = useState({ zoom: 1, x: 0.5, y: 0.5 }); // the frame's middle, as a share of the photo
+  const [at, setAt] = useState<At>(START);
   const [wide, setWide] = useState('120');
   const [most, setMost] = useState(20);
   const [name, setName] = useState('');
@@ -62,7 +64,6 @@ export default function New() {
   const [opening, setOpening] = useState(soon); // the picker is up or about to be, or iOS is still fetching the photo chosen in it
   const [again, setAgain] = useState(0);
   const turn = useRef(0), photo = useRef(0), request = useRef(0);
-  const touched = useRef(false); // the person has framed this photo, or gone on with it: it is theirs now
 
   const crop = useMemo<Crop | null>(() => {
     if (!img) return null;
@@ -97,6 +98,7 @@ export default function New() {
   // VoiceOver does not read a change on the page by itself (a live region is Android's).
   const spoken = !key ? null : failed === key ? BROKE : made?.key === key ? (made.missed ? MISSED : 'The chart is ready.') : MAKING;
   useEffect(() => { if (spoken) AccessibilityInfo.announceForAccessibility(spoken); }, [spoken, key]);
+  useEffect(() => { if (at.by === 'page') AccessibilityInfo.announceForAccessibility(CLOSED); }, [at.by]);
 
   const open = async () => {
     const asked = ++request.current;
@@ -106,15 +108,14 @@ export default function New() {
       if (!next) return;
       const mine = ++photo.current;
       setMask(null); setGround('keep'); setSerial(mine);
-      touched.current = false; setClosed(false);
       void subjectOf(next).then((m) => {
         if (photo.current !== mine) return;
         setMask(m);
         // Most photos hold their subject small, and a small face is a blur of a few stitches. So the frame starts on the subject.
-        const near = m && !touched.current ? closeUp(boxIn(m), next.img.width(), next.img.height(), shapeOf('whole', next.img)) : null;
-        if (near) { setAt(near); setClosed(true); AccessibilityInfo.announceForAccessibility(CLOSED); }
+        const near = m && closeUp(boxIn(m), next.img.width(), next.img.height(), shapeOf('whole', next.img));
+        if (near) setAt((a) => (a.by === 'start' ? { ...near, by: 'page' } : a));
       }).catch((e) => console.warn('subject', e)); // the photo simply stays framed whole
-      setFrame('whole'); setImg(next.img); setAt({ zoom: 1, x: 0.5, y: 0.5 }); setStep('frame'); setMade(null);
+      setFrame('whole'); setImg(next.img); setAt(START); setStep('frame'); setMade(null);
     } catch (e) { notify("Couldn't open the photo", errorWords(e)); }
     finally { if (request.current === asked) setOpening(false); }
   };
@@ -152,10 +153,9 @@ export default function New() {
   if (step === 'frame') {
     const k = crop.w / crop.h, width = Math.min(win.width - 32, 600, win.height * 0.5 * k), height = width / k;
     const part = width / crop.w; // points for each pixel of the photo
-    const mine = () => { touched.current = true; setClosed(false); };
-    const nudge = (dx: number, dy: number) => { mine(); setAt((a) => ({ ...a, x: (crop.x + crop.w / 2 - dx / part) / img.width(), y: (crop.y + crop.h / 2 - dy / part) / img.height() })); };
-    const zoomTo = (z: number) => { mine(); setAt({ zoom: Math.max(1, Math.min(6, z)), x: (crop.x + crop.w / 2) / img.width(), y: (crop.y + crop.h / 2) / img.height() }); };
-    const shape = (f: Frame) => { mine(); setFrame(f); if (f === 'whole') setAt({ zoom: 1, x: 0.5, y: 0.5 }); }; // Whole is all of the photo
+    const nudge = (dx: number, dy: number) => setAt((a) => ({ zoom: a.zoom, by: 'person', x: (crop.x + crop.w / 2 - dx / part) / img.width(), y: (crop.y + crop.h / 2 - dy / part) / img.height() }));
+    const zoomTo = (z: number) => setAt({ by: 'person', zoom: Math.max(1, Math.min(6, z)), x: (crop.x + crop.w / 2) / img.width(), y: (crop.y + crop.h / 2) / img.height() });
+    const shape = (f: Frame) => { setFrame(f); setAt((a) => ({ ...(f === 'whole' ? START : a), by: 'person' })); }; // Whole is all of the photo
     const drag = Gesture.Pan().runOnJS(true).onChange((e) => nudge(e.changeX, e.changeY));
     const pinch = Gesture.Pinch().runOnJS(true).onChange((e) => zoomTo(at.zoom * e.scaleChange));
     return (
@@ -173,13 +173,13 @@ export default function New() {
           </View>
         </GestureDetector>
       }>
-        <Body>{closed ? CLOSED : 'Frame the part you want to stitch. Closer is better: small faces lose their features.'}</Body>
+        <Body>{at.by === 'page' ? CLOSED : 'Frame the part you want to stitch. Closer is better: small faces lose their features.'}</Body>
         <Segmented options={FRAMES} value={frame} onChange={shape} />
         <Pair>
           <Button label="Closer" kind="quiet" disabled={at.zoom >= 6} onPress={() => zoomTo(at.zoom * 1.25)} />
           <Button label="Further" kind="quiet" disabled={at.zoom <= 1} onPress={() => zoomTo(at.zoom * 0.8)} />
         </Pair>
-        <Button label="Make the chart" big onPress={() => { touched.current = true; setStep('chart'); }} />
+        <Button label="Make the chart" big onPress={() => { setAt((a) => ({ ...a, by: 'person' })); setStep('chart'); }} />
         <Button label={opening ? OPENING : 'Choose another photo'} kind="quiet" disabled={opening} onPress={choose} />
         {opening ? <Button label="Stop waiting" kind="quiet" onPress={stopWaiting} /> : null}
       </Screen>
