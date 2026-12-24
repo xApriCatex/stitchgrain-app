@@ -17,7 +17,11 @@ export type Pattern = {
   /** Fabric count: stitches to the inch. */
   count: number;
 };
-export type Settings = { onboarded: boolean };
+export type Settings = {
+  onboarded: boolean;
+  /** How many of the two rating questions are used up (lib/rate.ts). Missing until 1.1.0 has first opened. */
+  rateAsked?: 0 | 1 | 2;
+};
 export type Data = {
   patterns: Record<string, Pattern>;
   /** Stitched cells by pattern id, four to a hex digit. */
@@ -131,7 +135,9 @@ export function checkData(raw: Raw): { data: Data; bad: { list: keyof Data; id: 
   }
   const s = obj(raw.settings);
   for (const [id, v] of Object.entries(s)) {
-    if (id === 'onboarded' && typeof v === 'boolean') data.settings.onboarded = v; else bad.push({ list: 'settings', id });
+    if (id === 'onboarded' && typeof v === 'boolean') data.settings.onboarded = v;
+    else if (id === 'rateAsked' && (v === 0 || v === 1 || v === 2)) data.settings.rateAsked = v;
+    else bad.push({ list: 'settings', id });
   }
   return { data, bad };
 }

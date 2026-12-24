@@ -124,7 +124,9 @@ let eras = 0;
 export const useEra = () => useSyncExternalStore(subscribe, () => eras, () => eras);
 
 /** Restoring a backup: everything replaced in one step. Patterns past the free one are kept and stay usable. */
-export function replaceAll(next: Data) {
+export function replaceAll(from: Data) {
+  const { rateAsked } = data.settings; // about this phone, not about the patterns: a restore leaves it as it is
+  const next: Data = { ...from, settings: { onboarded: from.settings.onboarded, ...(rateAsked === undefined ? null : { rateAsked }) } };
   store(() => db.replaceAll(next));
   eras++;
   setNotice({ problem: 0 }); // what could not be read has been replaced

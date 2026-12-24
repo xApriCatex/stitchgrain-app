@@ -53,6 +53,9 @@ beforeEach(() => {
 });
 afterEach(() => { jest.useRealTimers(); });
 
+/** The scrolling part a thing on the page is in; null when it is always in view. */
+const scroller = (name: string) => { let up = screen.getByText(name).parent; while (up && !/ScrollView/.test(String(up.type))) up = up.parent; return up; };
+
 /** From the page with the photo in its frame to the finished chart. */
 const toChart = async () => { await fireEvent.press(button('Make the chart')); await settle(100); };
 
@@ -153,13 +156,26 @@ test('Back from the chart is back to the photo, with the chart still there when 
   expect(screen.getByText('No patterns yet')).toBeTruthy();
 });
 
+test("each page's one main button is always in view, and the chart page starts at its top", async () => {
+  setSetting('onboarded', false);
+  await open('/');
+  expect(scroller('Stitch your own photo.')).not.toBeNull(); // the test can tell the two apart
+  expect(scroller('Choose a photo')).toBeNull();
+  await fireEvent.press(button('Choose a photo'));
+  await settle(1500);
+  expect(scroller('Make the chart')).toBeNull();
+  const before = scroller('Choose another photo');
+  await toChart();
+  expect(scroller('Size')).not.toBeNull();
+  expect(scroller('Size')).not.toBe(before); // a scrolling part of its own, not the last page's left half way down
+});
+
 test('Keep is outside the scrolling part, saves the pattern and goes on to it; Back from there is the list', async () => {
   await open('/');
   await fireEvent.press(button('Choose a photo'));
   await settle(1500);
   await toChart();
-  let up = button('Keep this pattern').parent;
-  while (up) { expect(String(up.type)).not.toMatch(/ScrollView/); up = up.parent; }
+  expect(scroller('Keep this pattern')).toBeNull();
   await fireEvent.press(button('Keep this pattern'));
   await settle(1000);
   expect(screen.getByText('The kept chart')).toBeTruthy();

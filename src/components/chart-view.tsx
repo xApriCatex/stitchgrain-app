@@ -85,8 +85,9 @@ function hold(v: number, size: number, room: number) {
 }
 
 /** Pinch and drag to move. With `onMark`, one finger marks stitches and two fingers move. */
-export function ChartView({ pattern: p, done, focus, label, onMark }: {
+export function ChartView({ pattern: p, done, focus, label, onMark, onHand }: {
   pattern: Pattern; done: string; focus: number | null; label: string; onMark?: (cells: number[], end: boolean) => void;
+  /** 1 when a drag, a pinch or a stroke begins, -1 when it is over. */ onHand?: (hand: 1 | -1) => void;
 }) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [seen, setSeen] = useState({ zoom: 1, x: 0, y: 0 });
@@ -114,7 +115,9 @@ export function ChartView({ pattern: p, done, focus, label, onMark }: {
   const fine = useMemo(() => lines(p.w, p.h, 1), [p.w, p.h]);
   const tens = useMemo(() => lines(p.w, p.h, 10), [p.w, p.h]);
 
-  const pinch = Gesture.Pinch()
+  const hand = (n: 1 | -1) => onHand?.(n);
+  const down = () => { 'worklet'; scheduleOnRN(hand, 1); }, up = () => { 'worklet'; scheduleOnRN(hand, -1); };
+  const pinch = Gesture.Pinch().onBegin(down)
     .onStart((e) => { from.set({ zoom: zoom.get(), x: x.get(), y: y.get(), fx: e.focalX - box.w / 2, fy: e.focalY - box.h / 2 }); })
     .onUpdate((e) => {
       const f = from.get(), z = Math.max(1, Math.min(most, f.zoom * e.scale)), r = z / f.zoom;
@@ -123,13 +126,13 @@ export function ChartView({ pattern: p, done, focus, label, onMark }: {
       x.set(hold(fx - (f.fx - f.x) * r, p.w * fit * z, box.w));
       y.set(hold(fy - (f.fy - f.y) * r, p.h * fit * z, box.h));
     })
-    .onFinalize(settle);
-  const move = Gesture.Pan().maxPointers(1)
+    .onFinalize(() => { settle(); up(); });
+  const move = Gesture.Pan().maxPointers(1).onBegin(down)
     .onChange((e) => {
       x.set(hold(x.get() + e.changeX, p.w * fit * zoom.get(), box.w));
       y.set(hold(y.get() + e.changeY, p.h * fit * zoom.get(), box.h));
     })
-    .onFinalize(settle);
+    .onFinalize(() => { settle(); up(); });
   const report = (cells: number[], end: boolean) => onMark?.(cells, end);
   /** The stitches between the last touch and this one, so a quick stroke leaves no gaps. */
   const stroke = (tx: number, ty: number, first: boolean) => {
@@ -146,10 +149,10 @@ export function ChartView({ pattern: p, done, focus, label, onMark }: {
     }
     if (cells.length) scheduleOnRN(report, cells, false);
   };
-  const draw = Gesture.Pan().maxPointers(1).minDistance(6)
+  const draw = Gesture.Pan().maxPointers(1).minDistance(6).onBegin(down)
     .onStart((e) => { stroke(e.x - e.translationX, e.y - e.translationY, true); stroke(e.x, e.y, false); })
     .onUpdate((e) => { stroke(e.x, e.y, false); })
-    .onFinalize(() => { last.set({ c: -1, r: -1 }); scheduleOnRN(report, [], true); }); // a stroke cut short ends too
+    .onFinalize(() => { last.set({ c: -1, r: -1 }); scheduleOnRN(report, [], true); up(); }); // a stroke cut short ends too
   const tap = Gesture.Tap().onEnd((e, ok) => { if (ok) { stroke(e.x, e.y, true); last.set({ c: -1, r: -1 }); scheduleOnRN(report, [], true); } });
   const gesture = onMark ? Gesture.Simultaneous(pinch, Gesture.Exclusive(draw, tap)) : Gesture.Simultaneous(pinch, move);
 

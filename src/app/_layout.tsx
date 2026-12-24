@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Notices } from '@/components/notices';
+import { useRatingUpkeep } from '@/components/rating';
 import { startPro } from '@/lib/pro';
 import { sweepShares } from '@/lib/share';
 import { sweepTemp } from '@/lib/temp';
@@ -23,6 +24,7 @@ export default function RootLayout() {
     sweepShares();
     sweepTemp();
   }, []);
+  useRatingUpkeep();
   const base = c.scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = { ...base, colors: { ...base.colors, background: c.bg, card: c.bg, text: c.text, border: c.line, primary: c.accent } };
   const pushed = { headerShown: true, headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false,

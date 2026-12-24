@@ -1,16 +1,17 @@
 // The chart, for stitching from: move around it, show one thread at a time, mark what is stitched.
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { attempt } from '@/components/attempt';
 import { ChartView } from '@/components/chart-view';
 import { Gone } from '@/components/gone';
+import { useRatingMoment } from '@/components/rating';
 import { Swatch } from '@/components/swatch';
 import { Button, Muted, Pair, Segmented } from '@/components/ui';
 import { isDone, type Pattern, tally, THREAD } from '@/lib/model';
-import { maybeAskForRating } from '@/lib/rate';
+import { noteMarked } from '@/lib/rate';
 import { getData, markStitches, useData, useEra } from '@/lib/store';
 import { F, NUM, S, themed } from '@/theme';
 
@@ -34,8 +35,7 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
   const waiting = useRef<number[]>([]);
   const failed = useRef(false); // a stroke that could not be saved says so once, and stops
   const redo = useRef<Stroke | null>(null); // the part of a failed stroke that was saved: drawn over again, it keeps its direction
-  const here = useRef(true); // this page is the one on screen: the rating question is never asked over another
-  useFocusEffect(useCallback(() => { here.current = true; return () => { here.current = false; }; }, []));
+  const touch = useRatingMoment(3000); // a pattern just kept is looked at first: the question waits for a pause
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const list = useMemo(() => tally(p, done), [p, done]);
   const total = list.reduce((a, t) => a + t.total, 0), made = list.reduce((a, t) => a + t.done, 0);
@@ -72,7 +72,7 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
     if (!s?.cells.length) return;
     if (broke) redo.current = s;
     setUndo((u) => [...u.slice(-19), s]);
-    if (s.on && !broke) void maybeAskForRating(before.current, () => { const now = getData().done[p.id]; return now === undefined || !here.current ? 0 : tally(p, now).reduce((n, x) => n + x.done, 0); });
+    if (s.on && !broke) noteMarked(getData(), p.id, before.current);
   };
   const back = () => {
     if (stroke.current || waiting.current.length) return; // a finger is still drawing: its stroke ends first
@@ -81,9 +81,9 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
   };
 
   return (
-    <SafeAreaView style={st.page} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView style={st.page} edges={['left', 'right', 'bottom']} onTouchStart={() => touch(0)} onTouchEnd={() => touch(0)}>
       <Stack.Screen options={{ title: p.name }} />
-      <ChartView pattern={p} done={done} focus={focus} onMark={mode === 'mark' ? onMark : undefined}
+      <ChartView pattern={p} done={done} focus={focus} onHand={touch} onMark={mode === 'mark' ? onMark : undefined}
         label={`${p.name}, ${made.toLocaleString()} of ${total.toLocaleString()} stitches done`} />
       {/* At the largest text sizes this part scrolls, so the chart always keeps near half the screen. */}
       <ScrollView style={st.under} contentContainerStyle={st.foot} alwaysBounceVertical={false}>

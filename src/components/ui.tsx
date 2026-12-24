@@ -44,11 +44,11 @@ export function Screen({ children, edges = ['top', 'left', 'right'], footer, hel
 }
 
 /** A page that is one long list: only the rows near the screen are drawn. */
-export function ListScreen<T>({ data, keyOf, row, head, foot }: { data: T[]; keyOf: (t: T) => string; row: (t: T) => ReactElement; head: ReactElement; foot: ReactElement }) {
+export function ListScreen<T>({ data, keyOf, row, head, foot, onTouch }: { onTouch?: (hand: 0) => void; data: T[]; keyOf: (t: T) => string; row: (t: T) => ReactElement; head: ReactElement; foot: ReactElement }) {
   const st = useSt();
   return (
-    <SafeAreaView style={st.screen} edges={['top', 'left', 'right']}>
-      <FlatList data={data} keyExtractor={keyOf} renderItem={({ item }) => row(item)} ListHeaderComponent={head} ListFooterComponent={foot}
+    <SafeAreaView style={st.screen} edges={['top', 'left', 'right']} onTouchStart={() => onTouch?.(0)} onTouchEnd={() => onTouch?.(0)}>
+      <FlatList onScroll={() => onTouch?.(0)} scrollEventThrottle={200} data={data} keyExtractor={keyOf} renderItem={({ item }) => row(item)} ListHeaderComponent={head} ListFooterComponent={foot}
         initialNumToRender={2} maxToRenderPerBatch={2} windowSize={5} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={st.scroll} />
     </SafeAreaView>
   );

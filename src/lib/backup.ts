@@ -4,7 +4,9 @@ import { AppError } from './error-words';
 
 export const BACKUP_KIND = 'stitchgrain-patterns';
 export const backupName = (todayIso: string) => `stitchgrain-${todayIso}.json`;
-export const makeBackup = (d: Data, now = Date.now()) => JSON.stringify({ kind: BACKUP_KIND, version: 1, savedAt: now, ...d });
+/** `rateAsked` stays out: it is about this phone, and 1.0.1, which does not know it, would call the whole file damaged. */
+export const makeBackup = (d: Data, now = Date.now()) =>
+  JSON.stringify({ kind: BACKUP_KIND, version: 1, savedAt: now, ...d, settings: { onboarded: d.settings.onboarded } });
 
 const NOT_A_BACKUP = "This file isn't a Stitchgrain backup. Choose the file Stitchgrain saved, named like stitchgrain-2027-01-15.json.";
 

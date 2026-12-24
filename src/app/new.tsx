@@ -8,13 +8,13 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { attempt } from '@/components/attempt';
 import { notify } from '@/components/confirm';
 import { Finished } from '@/components/finished';
-import { Body, Button, Chip, Chips, Field, H2, Muted, Pair, Screen, Segmented } from '@/components/ui';
+import { Body, Button, Chip, Chips, Field, H2, Muted, Pair, Screen, Segmented, useBigText } from '@/components/ui';
 import { today } from '@/lib/dates';
 import { pack, type Pattern, size, tidyName } from '@/lib/model';
 import { closeUp } from '@/lib/frame';
 import { boxIn, type Crop, pickPhoto, pixels, squares, stitchesIn, stopPicking, subjectOf } from '@/lib/photo';
 import { usePro } from '@/lib/pro';
-import { noteFirstKept } from '@/lib/rate';
+import { noteKept, noteTrouble } from '@/lib/rate';
 import { addPattern, canKeepMore, useData } from '@/lib/store';
 import { say } from '@/lib/words';
 import { chartOf, type Made, tip } from '@/lib/work';
@@ -43,6 +43,7 @@ export default function New() {
   const d = useData();
   const { pro } = usePro();
   const win = useWindowDimensions();
+  const big = useBigText();
   const [img, setImg] = useState<SkImage | null>(null);
   const [mask, setMask] = useState<SkImage | null>(null); // the subject, once the phone has found one
   const [ground, setGround] = useState<'keep' | 'leave'>('keep');
@@ -116,7 +117,7 @@ export default function New() {
         if (near) setAt((a) => (a.by === 'start' ? { ...near, by: 'page' } : a));
       }).catch((e) => console.warn('subject', e)); // the photo simply stays framed whole
       setFrame('whole'); setImg(next.img); setAt(START); setStep('frame'); setMade(null);
-    } catch (e) { notify("Couldn't open the photo", errorWords(e)); }
+    } catch (e) { noteTrouble(); notify("Couldn't open the photo", errorWords(e)); }
     finally { if (request.current === asked) setOpening(false); }
   };
   const choose = () => { if (!opening) void open(); };
@@ -151,7 +152,7 @@ export default function New() {
   }
 
   if (step === 'frame') {
-    const k = crop.w / crop.h, width = Math.min(win.width - 32, 600, win.height * 0.5 * k), height = width / k;
+    const k = crop.w / crop.h, width = Math.min(win.width - 32, 600, win.height * (big ? 0.36 : 0.5) * k), height = width / k;
     const part = width / crop.w; // points for each pixel of the photo
     const nudge = (dx: number, dy: number) => setAt((a) => ({ zoom: a.zoom, by: 'person', x: (crop.x + crop.w / 2 - dx / part) / img.width(), y: (crop.y + crop.h / 2 - dy / part) / img.height() }));
     const zoomTo = (z: number) => setAt({ by: 'person', zoom: Math.max(1, Math.min(6, z)), x: (crop.x + crop.w / 2) / img.width(), y: (crop.y + crop.h / 2) / img.height() });
@@ -159,8 +160,9 @@ export default function New() {
     const drag = Gesture.Pan().runOnJS(true).onChange((e) => nudge(e.changeX, e.changeY));
     const pinch = Gesture.Pinch().runOnJS(true).onChange((e) => zoomTo(at.zoom * e.scaleChange));
     return (
-      // The photo is held above the scrolling part, so a drag up or down always moves the photo and never the page.
-      <Screen edges={['left', 'right', 'bottom']} held={
+      // The photo is held above the scrolling part, so a drag up or down always moves the photo and never the page. Each step has
+      // a key, so it starts at its top: with large text the chart opened as far down as the button that made it.
+      <Screen key="frame" edges={['left', 'right', 'bottom']} footer={<Button label="Make the chart" big onPress={() => { setAt((a) => ({ ...a, by: 'person' })); setStep('chart'); }} />} held={
         <GestureDetector gesture={Gesture.Simultaneous(drag, pinch)}>
           <View style={{ width, height, alignSelf: 'center', marginTop: 8 }} testID="frame" accessible accessibilityRole="adjustable" accessibilityLabel="Your photo in its frame"
             accessibilityActions={[{ name: 'increment', label: 'Closer' }, { name: 'decrement', label: 'Further away' }]}
@@ -179,7 +181,6 @@ export default function New() {
           <Button label="Closer" kind="quiet" disabled={at.zoom >= 6} onPress={() => zoomTo(at.zoom * 1.25)} />
           <Button label="Further" kind="quiet" disabled={at.zoom <= 1} onPress={() => zoomTo(at.zoom * 0.8)} />
         </Pair>
-        <Button label="Make the chart" big onPress={() => { setAt((a) => ({ ...a, by: 'person' })); setStep('chart'); }} />
         <Button label={opening ? OPENING : 'Choose another photo'} kind="quiet" disabled={opening} onPress={choose} />
         {opening ? <Button label="Stop waiting" kind="quiet" onPress={stopWaiting} /> : null}
       </Screen>
@@ -195,13 +196,14 @@ export default function New() {
   const keep = () => {
     if (!room) { router.push('/pro'); return; }
     if (pattern && attempt(() => addPattern({ ...pattern, name: tidyName(name) || pattern.name }), "Couldn't keep the pattern")) {
-      if (!Object.keys(d.patterns).length) noteFirstKept();
+      // Not when the background they asked to leave out is still in it: that is no success to be asked about.
+      if (made?.missed) noteTrouble(); else noteKept(id);
       setKept(true); mayLeave();
       router.replace({ pathname: '/pattern/[id]', params: { id } });
     }
   };
   return (
-    <Screen edges={['left', 'right', 'bottom']} footer={<Button label="Keep this pattern" big disabled={!ready} onPress={keep} />}>
+    <Screen key="chart" edges={['left', 'right', 'bottom']} footer={<Button label="Keep this pattern" big disabled={!ready} onPress={keep} />}>
       {pattern && !early ? (
         <View style={{ opacity: ready ? 1 : 0.4 }}>
           <Finished pattern={pattern} width={fit(pattern.w, pattern.h)} label="How the finished piece will look" />
