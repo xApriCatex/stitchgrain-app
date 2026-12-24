@@ -57,7 +57,7 @@ afterEach(() => { jest.useRealTimers(); });
 const scroller = (name: string) => { let up = screen.getByText(name).parent; while (up && !/ScrollView/.test(String(up.type))) up = up.parent; return up; };
 
 /** From the page with the photo in its frame to the finished chart. */
-const toChart = async () => { await fireEvent.press(button('Make the chart')); await settle(700); };
+const toChart = async () => { await settle(500); await fireEvent.press(button('Make the chart')); await settle(700); };
 
 test('one tap on the welcome page opens the photos, and only once', async () => {
   setSetting('onboarded', false);
@@ -124,26 +124,30 @@ test('the words about Whole are true for a very long photo, which it cannot hold
   expect(m.pixels.mock.lastCall![1]).toMatchObject({ w: 1000, h: 2000 }); // zoomed out, and half of the photo still outside
 });
 
-test('Make the chart waits while another photo is on its way; Stop waiting gives it back', async () => {
+test('Make the chart waits while another photo is on its way: Stop waiting is in its place, in view, and gives it back', async () => {
   let arrive = (_: never) => {};
   await open('/new?pick=1');
-  await settle(1500);
+  await settle(1500); await settle(500);
   expect(button('Make the chart')).toBeEnabled();
   m.pickPhoto.mockReturnValue(new Promise((r) => { arrive = r; }));
   await fireEvent.press(button('Choose another photo'));
+  expect(screen.queryByRole('button', { name: 'Make the chart' })).toBeNull();
+  expect(scroller('Stop waiting')).toBeNull();
+  await settle(500);
+  await fireEvent.press(button('Stop waiting'));
+  // The second half of a double tap on it makes no chart, and the button does not look as if it would.
+  await settle(200);
   expect(button('Make the chart')).toBeDisabled();
-  await toChart();
+  await fireEvent.press(button('Make the chart'));
+  await settle(500);
   expect(screen.getByTestId('frame')).toBeTruthy();
   expect(chartOf).not.toHaveBeenCalled();
-  await fireEvent.press(button('Stop waiting'));
   expect(button('Make the chart')).toBeEnabled();
   // Chosen again, and this time it comes: the chart is made from the new photo.
-  await settle(500);
   await fireEvent.press(button('Choose another photo'));
-  expect(button('Make the chart')).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Make the chart' })).toBeNull();
   const next = picture(900, 900);
   await act(async () => { arrive({ img: next, uri: 'y' } as never); });
-  expect(button('Make the chart')).toBeEnabled();
   await toChart();
   expect(m.pixels.mock.lastCall![0]).toBe(next);
 });

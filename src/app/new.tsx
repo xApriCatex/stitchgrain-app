@@ -56,7 +56,6 @@ export default function New() {
   const [made, setMade] = useState<{ key: string; cut: string; chart: Made; missed: boolean } | null>(null);
   const [kept, setKept] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const [settled, setSettled] = useState(false); // the chart page has been up for a moment
   const [serial, setSerial] = useState(0); // which photo a chart was made from
   const [id] = useState(() => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`);
   const nav = useNavigation();
@@ -97,13 +96,12 @@ export default function New() {
       .catch((e) => { console.warn('chart', e); noteTrouble(); if (turn.current === mine) setFailed(key); });
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the key names everything the chart depends on
 
-  // Keep is in the same place as Make the chart, so for a moment it waits, and looks it: the second half of a double tap must not
-  // keep a chart nobody has seen.
-  useEffect(() => {
-    if (step !== 'chart') return;
-    const t = setTimeout(() => setSettled(true), 450);
-    return () => { clearTimeout(t); setSettled(false); };
-  }, [step]);
+  // The foot of the page holds one button at a time, each in the last one's place. After a change the new one waits a moment, and looks
+  // it: the second half of a double tap on Make the chart must not keep a chart nobody has seen. While another photo is on its way it
+  // is Stop waiting, always in view: a chart of the old photo would be thrown away when the new one arrives.
+  const foot = step === 'chart' ? 'keep' : opening ? 'stop' : 'make';
+  const [settled, setSettled] = useState('');
+  useEffect(() => { const t = setTimeout(() => setSettled(foot), 450); return () => clearTimeout(t); }, [foot]);
 
   // VoiceOver does not read a change on the page by itself (a live region is Android's).
   const spoken = !key ? null : failed === key ? BROKE : made?.key === key ? (made.missed ? MISSED : 'The chart is ready.') : MAKING;
@@ -171,9 +169,9 @@ export default function New() {
     return (
       // The photo is held above the scrolling part, so a drag up or down always moves the photo and never the page. Each step has
       // a key, so it starts at its top: with large text the chart opened as far down as the button that made it.
-      <Screen key="frame" edges={['left', 'right', 'bottom']} footer={
-        // Not while another photo is on its way: its arrival would throw the chart of this one away.
-        <Button label="Make the chart" big disabled={opening} onPress={() => { setAt((a) => ({ ...a, by: 'person' })); setStep('chart'); }} />} held={
+      <Screen key="frame" edges={['left', 'right', 'bottom']} footer={foot === 'stop'
+        ? <Button key="stop" label="Stop waiting" kind="quiet" big disabled={settled !== foot} onPress={stopWaiting} />
+        : <Button key="make" label="Make the chart" big disabled={settled !== foot} onPress={() => { setAt((a) => ({ ...a, by: 'person' })); setStep('chart'); }} />} held={
         <GestureDetector gesture={Gesture.Simultaneous(drag, pinch)}>
           <View style={{ width, height, alignSelf: 'center', marginTop: 8 }} testID="frame" accessible accessibilityRole="adjustable" accessibilityLabel="Your photo in its frame"
             accessibilityActions={[{ name: 'increment', label: 'Closer' }, { name: 'decrement', label: 'Further away' }]}
@@ -193,7 +191,6 @@ export default function New() {
           <Button label="Further" kind="quiet" disabled={at.zoom <= 1} onPress={() => zoomTo(at.zoom * 0.8)} />
         </Pair>
         <Button label={opening ? OPENING : 'Choose another photo'} kind="quiet" disabled={opening} onPress={choose} />
-        {opening ? <Button label="Stop waiting" kind="quiet" onPress={stopWaiting} /> : null}
       </Screen>
     );
   }
@@ -214,7 +211,7 @@ export default function New() {
     }
   };
   return (
-    <Screen key="chart" edges={['left', 'right', 'bottom']} footer={<Button label="Keep this pattern" big disabled={!ready || !settled} onPress={keep} />}>
+    <Screen key="chart" edges={['left', 'right', 'bottom']} footer={<Button label="Keep this pattern" big disabled={!ready || settled !== foot} onPress={keep} />}>
       {pattern && !early ? (
         <View style={{ opacity: ready ? 1 : 0.4 }}>
           <Finished pattern={pattern} width={fit(pattern.w, pattern.h)} label="How the finished piece will look" />
