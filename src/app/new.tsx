@@ -29,7 +29,7 @@ const OPENING = 'Opening the photo…';
 const PHOTOS = 'Opening your photos…';
 const BROKE = "The chart couldn't be made. Nothing was lost.";
 const MISSED = 'The main subject is hardly in this frame, so the background is still in the chart. Go back and frame the subject to leave the background bare.';
-const CLOSED = 'Framed on the main subject. Tap Whole for the whole photo, or drag and pinch.';
+const CLOSED = 'Framed on the main subject. Tap Whole to zoom out, or drag and pinch.';
 const THREADS = [10, 20, 30, 40];
 /** The frame's middle, as a share of the photo, and who put it there: the page may move it only until the person has. */
 type At = { zoom: number; x: number; y: number; by: 'start' | 'page' | 'person' };
@@ -56,6 +56,7 @@ export default function New() {
   const [made, setMade] = useState<{ key: string; cut: string; chart: Made; missed: boolean } | null>(null);
   const [kept, setKept] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [settled, setSettled] = useState(false); // the chart page has been up for a moment
   const [serial, setSerial] = useState(0); // which photo a chart was made from
   const [id] = useState(() => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`);
   const nav = useNavigation();
@@ -65,7 +66,6 @@ export default function New() {
   const [opening, setOpening] = useState(soon); // the picker is up or about to be, or iOS is still fetching the photo chosen in it
   const [again, setAgain] = useState(0);
   const turn = useRef(0), photo = useRef(0), request = useRef(0);
-  const arrived = useRef(0); // when the chart page opened
 
   const crop = useMemo<Crop | null>(() => {
     if (!img) return null;
@@ -96,6 +96,14 @@ export default function New() {
       .then((next) => { if (next && turn.current === mine) { setMade(next); setFailed(null); } })
       .catch((e) => { console.warn('chart', e); noteTrouble(); if (turn.current === mine) setFailed(key); });
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the key names everything the chart depends on
+
+  // Keep is in the same place as Make the chart, so for a moment it waits, and looks it: the second half of a double tap must not
+  // keep a chart nobody has seen.
+  useEffect(() => {
+    if (step !== 'chart') return;
+    const t = setTimeout(() => setSettled(true), 450);
+    return () => { clearTimeout(t); setSettled(false); };
+  }, [step]);
 
   // VoiceOver does not read a change on the page by itself (a live region is Android's).
   const spoken = !key ? null : failed === key ? BROKE : made?.key === key ? (made.missed ? MISSED : 'The chart is ready.') : MAKING;
@@ -157,13 +165,15 @@ export default function New() {
     const part = width / crop.w; // points for each pixel of the photo
     const nudge = (dx: number, dy: number) => setAt((a) => ({ zoom: a.zoom, by: 'person', x: (crop.x + crop.w / 2 - dx / part) / img.width(), y: (crop.y + crop.h / 2 - dy / part) / img.height() }));
     const zoomTo = (z: number) => setAt({ by: 'person', zoom: Math.max(1, Math.min(6, z)), x: (crop.x + crop.w / 2) / img.width(), y: (crop.y + crop.h / 2) / img.height() });
-    const shape = (f: Frame) => { setFrame(f); setAt((a) => ({ ...(f === 'whole' ? START : a), by: 'person' })); }; // Whole is all of the photo
+    const shape = (f: Frame) => { setFrame(f); setAt((a) => ({ ...(f === 'whole' ? START : a), by: 'person' })); }; // Whole is as much of the photo as a chart can take
     const drag = Gesture.Pan().runOnJS(true).onChange((e) => nudge(e.changeX, e.changeY));
     const pinch = Gesture.Pinch().runOnJS(true).onChange((e) => zoomTo(at.zoom * e.scaleChange));
     return (
       // The photo is held above the scrolling part, so a drag up or down always moves the photo and never the page. Each step has
       // a key, so it starts at its top: with large text the chart opened as far down as the button that made it.
-      <Screen key="frame" edges={['left', 'right', 'bottom']} footer={<Button label="Make the chart" big onPress={() => { setAt((a) => ({ ...a, by: 'person' })); arrived.current = performance.now(); setStep('chart'); }} />} held={
+      <Screen key="frame" edges={['left', 'right', 'bottom']} footer={
+        // Not while another photo is on its way: its arrival would throw the chart of this one away.
+        <Button label="Make the chart" big disabled={opening} onPress={() => { setAt((a) => ({ ...a, by: 'person' })); setStep('chart'); }} />} held={
         <GestureDetector gesture={Gesture.Simultaneous(drag, pinch)}>
           <View style={{ width, height, alignSelf: 'center', marginTop: 8 }} testID="frame" accessible accessibilityRole="adjustable" accessibilityLabel="Your photo in its frame"
             accessibilityActions={[{ name: 'increment', label: 'Closer' }, { name: 'decrement', label: 'Further away' }]}
@@ -195,7 +205,6 @@ export default function New() {
   const fit = (w: number, h: number) => Math.round(Math.min(win.width - 32, 600, (win.height * 0.5 * w) / h));
   const sw = stand ? fit(stand.width(), stand.height()) : 0, sh = stand ? Math.round((sw * stand.height()) / stand.width()) : 0;
   const keep = () => {
-    if (performance.now() - arrived.current < 450) return; // the second half of a double tap on Make the chart, which was in the same place
     if (!room) { router.push('/pro'); return; }
     if (pattern && attempt(() => addPattern({ ...pattern, name: tidyName(name) || pattern.name }), "Couldn't keep the pattern")) {
       // Not when the background they asked to leave out is still in it: that is no success to be asked about.
@@ -205,7 +214,7 @@ export default function New() {
     }
   };
   return (
-    <Screen key="chart" edges={['left', 'right', 'bottom']} footer={<Button label="Keep this pattern" big disabled={!ready} onPress={keep} />}>
+    <Screen key="chart" edges={['left', 'right', 'bottom']} footer={<Button label="Keep this pattern" big disabled={!ready || !settled} onPress={keep} />}>
       {pattern && !early ? (
         <View style={{ opacity: ready ? 1 : 0.4 }}>
           <Finished pattern={pattern} width={fit(pattern.w, pattern.h)} label="How the finished piece will look" />

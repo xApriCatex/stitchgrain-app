@@ -62,6 +62,8 @@ const keepOne = async () => {
   await fireEvent.press(button('Make the chart')); await settle(700);
   await fireEvent.press(button('Keep this pattern')); await settle(100);
 };
+/** A finger landing on a thing, lifting from it or being taken over by the phone, and how many are on the screen after that. */
+const finger = (on: Parameters<typeof fireEvent>[0], what: 'touchStart' | 'touchEnd' | 'touchCancel', left: number) => fireEvent(on, what, { nativeEvent: { touches: Array.from({ length: left }, () => ({})) } });
 const goMarking = async () => { await act(async () => { router.push('/pattern/pattern1'); }); await settle(600); await fireEvent.press(screen.getByRole('radio', { name: 'Mark stitches' })); };
 const stroke = async (from: number, to: number) => { await act(async () => { mockChart.props.onHand!(1); mockChart.props.onMark!(cells(from, to), false); mockChart.props.onMark!([], true); mockChart.props.onHand!(-1); }); };
 
@@ -95,9 +97,12 @@ test('a first pattern is kept: asked once, after three quiet seconds on its page
   await keepOne();
   await settle(2000);
   expect(mockAsk).not.toHaveBeenCalled();
-  mockAsk.mockImplementation(async () => { expect(asked()).toBe(1); });
+  // Looked at here and judged below: the app lets nothing thrown by Apple's prompt through, a failed check in it included.
+  let noted: unknown = 'never asked';
+  mockAsk.mockImplementation(async () => { noted = asked(); });
   await settle(2000);
   expect(mockAsk).toHaveBeenCalledTimes(1);
+  expect(noted).toBe(1);
   // Not a second time for the same moment: not here, not on the list, not for a second pattern.
   await settle(10_000);
   await act(async () => { router.back(); }); await settle(10_000);
@@ -127,6 +132,64 @@ test('never while a finger is on the chart', async () => {
   await settle(2000);
   expect(mockAsk).not.toHaveBeenCalled();
   await settle(2000);
+  expect(mockAsk).toHaveBeenCalledTimes(1);
+});
+
+test('never under a finger held still on the list, whichever of two lifts first', async () => {
+  before(null);
+  await open();
+  await keepOne();
+  await act(async () => { router.back(); }); await settle(500);
+  const list = screen.getByText('Your patterns');
+  await finger(list, 'touchStart', 1); await settle(10_000);
+  await finger(list, 'touchStart', 2); await settle(10_000);
+  await finger(list, 'touchEnd', 1); await settle(10_000);
+  expect(mockAsk).not.toHaveBeenCalled();
+  await finger(list, 'touchEnd', 0); await settle(1000);
+  expect(mockAsk).not.toHaveBeenCalled(); // the pause starts when it lifts
+  await settle(1500);
+  expect(mockAsk).toHaveBeenCalledTimes(1);
+});
+
+test('nor under one that landed while the list was still sliding back in', async () => {
+  before(null);
+  await open();
+  await keepOne();
+  const list = screen.getByText('Your patterns', { includeHiddenElements: true });
+  await finger(list, 'touchStart', 1);
+  await act(async () => { router.back(); }); await settle(20_000);
+  expect(mockAsk).not.toHaveBeenCalled();
+  await finger(list, 'touchEnd', 0); await settle(2500);
+  expect(mockAsk).toHaveBeenCalledTimes(1);
+});
+
+test.each(['touchEnd', 'touchCancel'] as const)('never under a finger held still on the controls under the chart, until its %s', async (over) => {
+  before(null);
+  await open();
+  await keepOne();
+  const controls = screen.getByRole('radio', { name: 'Look around' });
+  await finger(controls, 'touchStart', 1); await settle(20_000);
+  expect(mockAsk).not.toHaveBeenCalled();
+  await finger(controls, over, 0); await settle(2000);
+  expect(mockAsk).not.toHaveBeenCalled();
+  await settle(2000);
+  expect(mockAsk).toHaveBeenCalledTimes(1);
+});
+
+test('a rating belongs to the pattern it was earned with: opening another one ends the moment, opening that one does not', async () => {
+  before(0, 0);
+  await open();
+  await keepOne();
+  await act(async () => { router.back(); }); await settle(1000);
+  await act(async () => { router.push('/pattern/pattern1'); }); await settle(10_000);
+  expect(mockAsk).not.toHaveBeenCalled();
+  await act(async () => { router.back(); }); await settle(10_000);
+  expect([mockAsk.mock.calls.length, asked()]).toEqual([0, 0]); // over, not only waiting for the list
+  const had = Object.keys(getData().patterns);
+  await keepOne();
+  const mine = Object.keys(getData().patterns).find((id) => !had.includes(id))!;
+  await act(async () => { router.back(); }); await settle(1000);
+  await act(async () => { router.push(`/pattern/${mine}`); }); await settle(4000);
   expect(mockAsk).toHaveBeenCalledTimes(1);
 });
 

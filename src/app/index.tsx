@@ -16,14 +16,14 @@ export default function Home() {
   const { pro } = usePro();
   const { readFailed } = useNotices();
   // Back on the list soon after keeping a pattern: once the page has settled, Apple's own rating question may come up.
-  const touch = useRatingMoment(1500);
+  const watch = useRatingMoment(1500);
   if (readFailed) return <Screen><Title>Couldn&apos;t open your patterns</Title><Body>{CANT_OPEN}</Body><Button label="Try again" big onPress={() => { retryRead(); }} /></Screen>;
   if (!d.settings.onboarded) return <Redirect href="/welcome" />;
   const all = listed(d);
   // The empty list's button says Choose a photo, so that is what it does.
   const make = () => { if (all.length) router.push('/new'); else router.push({ pathname: '/new', params: { pick: '1' } }); };
   return (
-    <ListScreen onTouch={touch} data={all} keyOf={(p) => p.id} row={(p) => <PatternCard p={p} done={d.done[p.id]} />}
+    <ListScreen watch={watch} data={all} keyOf={(p) => p.id} row={(p) => <PatternCard p={p} done={d.done[p.id]} />}
       head={<View style={{ gap: S.m }}>
         <Title>{all.length ? 'Your patterns' : 'No patterns yet'}</Title>
         {all.length ? null : <Body>Choose a photo and Stitchgrain turns it into a cross-stitch chart, with the threads to buy.</Body>}

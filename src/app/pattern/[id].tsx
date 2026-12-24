@@ -35,7 +35,7 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
   const waiting = useRef<number[]>([]);
   const failed = useRef(false); // a stroke that could not be saved says so once, and stops
   const redo = useRef<Stroke | null>(null); // the part of a failed stroke that was saved: drawn over again, it keeps its direction
-  const touch = useRatingMoment(3000); // a pattern just kept is looked at first: the question waits for a pause
+  const watch = useRatingMoment(3000, p.id); // a pattern just kept is looked at first: the question waits for a pause
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const list = useMemo(() => tally(p, done), [p, done]);
   const total = list.reduce((a, t) => a + t.total, 0), made = list.reduce((a, t) => a + t.done, 0);
@@ -81,9 +81,9 @@ function Chart({ p, done }: { p: Pattern; done: string }) {
   };
 
   return (
-    <SafeAreaView style={st.page} edges={['left', 'right', 'bottom']} onTouchStart={() => touch(0)} onTouchEnd={() => touch(0)}>
+    <SafeAreaView style={st.page} edges={['left', 'right', 'bottom']} {...watch.page}>
       <Stack.Screen options={{ title: p.name }} />
-      <ChartView pattern={p} done={done} focus={focus} onHand={touch} onMark={mode === 'mark' ? onMark : undefined}
+      <ChartView pattern={p} done={done} focus={focus} onHand={watch.hand} onMark={mode === 'mark' ? onMark : undefined}
         label={`${p.name}, ${made.toLocaleString()} of ${total.toLocaleString()} stitches done`} />
       {/* At the largest text sizes this part scrolls, so the chart always keeps near half the screen. */}
       <ScrollView style={st.under} contentContainerStyle={st.foot} alwaysBounceVertical={false}>

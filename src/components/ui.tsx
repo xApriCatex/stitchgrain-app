@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import type { Watch } from '@/components/rating';
 import { say } from '@/lib/words';
 import { F, S, themed, useC } from '@/theme';
 
@@ -37,18 +38,20 @@ export function Screen({ children, edges = ['top', 'left', 'right'], footer, hel
   return (
     <SafeAreaView style={st.screen} edges={edges}>
       {held}
-      <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets contentContainerStyle={[st.scroll, footer ? { paddingBottom: 24 } : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      {/* The keyboard covers the footer, and the field being typed in moves above it. Dragging the page puts the keyboard away, so the
+          footer's button is never out of reach (Plainbill's bar works the same way). */}
+      <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets keyboardDismissMode={footer ? 'on-drag' : 'none'} contentContainerStyle={[st.scroll, footer ? { paddingBottom: 24 } : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       {footer ? <View style={st.foot}><View style={st.footIn}>{footer}</View></View> : null}
     </SafeAreaView>
   );
 }
 
 /** A page that is one long list: only the rows near the screen are drawn. */
-export function ListScreen<T>({ data, keyOf, row, head, foot, onTouch }: { onTouch?: (hand: 0) => void; data: T[]; keyOf: (t: T) => string; row: (t: T) => ReactElement; head: ReactElement; foot: ReactElement }) {
+export function ListScreen<T>({ data, keyOf, row, head, foot, watch }: { /** For the rating question: never under a finger. */ watch?: Watch; data: T[]; keyOf: (t: T) => string; row: (t: T) => ReactElement; head: ReactElement; foot: ReactElement }) {
   const st = useSt();
   return (
-    <SafeAreaView style={st.screen} edges={['top', 'left', 'right']} onTouchStart={() => onTouch?.(0)} onTouchEnd={() => onTouch?.(0)}>
-      <FlatList onScroll={() => onTouch?.(0)} scrollEventThrottle={200} data={data} keyExtractor={keyOf} renderItem={({ item }) => row(item)} ListHeaderComponent={head} ListFooterComponent={foot}
+    <SafeAreaView style={st.screen} edges={['top', 'left', 'right']} {...watch?.page}>
+      <FlatList onScroll={watch?.moved} scrollEventThrottle={200} data={data} keyExtractor={keyOf} renderItem={({ item }) => row(item)} ListHeaderComponent={head} ListFooterComponent={foot}
         initialNumToRender={2} maxToRenderPerBatch={2} windowSize={5} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={st.scroll} />
     </SafeAreaView>
   );

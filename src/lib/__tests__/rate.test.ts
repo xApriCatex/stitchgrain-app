@@ -2,7 +2,7 @@
 // components/__tests__/rating.test.tsx has the same rules in the real pages.
 import { makeBackup, readBackup } from '../backup';
 import { blank, checkData, type Data, mark, noneDone, type Pattern } from '../model';
-import { type Asked, askNow, noteKept, noteLeft, noteMarked, noteTrouble } from '../rate';
+import { type Asked, askNow, noteKept, noteLeft, noteMarked, noteOpened, noteTrouble } from '../rate';
 
 const mockAsk = jest.fn(async () => {});
 const mockPhone = { ready: async () => true, state: 'active' };
@@ -32,7 +32,7 @@ test('nothing earned, nothing asked; one success, one question', async () => {
 
 test('anything that changes while the phone is being asked stops it', async () => {
   const meanwhile: [string, () => void][] = [
-    ['the page was left', () => { here = false; }], ['the app was left', () => { mockPhone.state = 'inactive'; }], ['something failed', noteTrouble],
+    ['the page was left', () => { here = false; }], ['the app was left', () => { mockPhone.state = 'inactive'; }], ['something failed', noteTrouble], ['another pattern was opened', () => noteOpened('pattern2')],
     ['the pattern was deleted', () => { d = { ...d, patterns: {}, done: {} }; }], ['it was asked by another way', () => { d = { ...d, settings: { ...d.settings, rateAsked: 1 } }; }],
   ];
   let here = true;
@@ -45,6 +45,15 @@ test('anything that changes while the phone is being asked stops it', async () =
     expect([what, mockAsk.mock.calls.length, saved]).toEqual([what, 0, []]);
     noteLeft();
   }
+});
+
+test('opening the pattern itself changes nothing; opening another ends its moment for good', async () => {
+  noteKept('pattern1'); noteOpened('pattern2'); noteOpened('pattern1');
+  await ask();
+  expect(mockAsk).not.toHaveBeenCalled();
+  noteKept('pattern1'); noteOpened('pattern1');
+  await ask();
+  expect(mockAsk).toHaveBeenCalledTimes(1);
 });
 
 test('a prompt the phone could not put up was not asked: the note is taken back, and the next success asks', async () => {

@@ -112,6 +112,42 @@ test('the frame starts on a small subject, says so, and Whole gives the whole ph
   expect(m.pixels.mock.lastCall![1]).toEqual({ x: 0, y: 0, w: 1200, h: 1600 });
 });
 
+test('the words about Whole are true for a very long photo, which it cannot hold all of', async () => {
+  m.pickPhoto.mockResolvedValue({ img: picture(1000, 4000), uri: 'x' });
+  m.subjectOf.mockResolvedValue(picture(1000, 4000));
+  m.boxIn.mockReturnValue({ x0: 0.4, y0: 0.45, x1: 0.6, y1: 0.55 });
+  await open('/new?pick=1');
+  await settle(1500);
+  expect(screen.getByText('Framed on the main subject. Tap Whole to zoom out, or drag and pinch.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: 'Whole' }));
+  await toChart();
+  expect(m.pixels.mock.lastCall![1]).toMatchObject({ w: 1000, h: 2000 }); // zoomed out, and half of the photo still outside
+});
+
+test('Make the chart waits while another photo is on its way; Stop waiting gives it back', async () => {
+  let arrive = (_: never) => {};
+  await open('/new?pick=1');
+  await settle(1500);
+  expect(button('Make the chart')).toBeEnabled();
+  m.pickPhoto.mockReturnValue(new Promise((r) => { arrive = r; }));
+  await fireEvent.press(button('Choose another photo'));
+  expect(button('Make the chart')).toBeDisabled();
+  await toChart();
+  expect(screen.getByTestId('frame')).toBeTruthy();
+  expect(chartOf).not.toHaveBeenCalled();
+  await fireEvent.press(button('Stop waiting'));
+  expect(button('Make the chart')).toBeEnabled();
+  // Chosen again, and this time it comes: the chart is made from the new photo.
+  await settle(500);
+  await fireEvent.press(button('Choose another photo'));
+  expect(button('Make the chart')).toBeDisabled();
+  const next = picture(900, 900);
+  await act(async () => { arrive({ img: next, uri: 'y' } as never); });
+  expect(button('Make the chart')).toBeEnabled();
+  await toChart();
+  expect(m.pixels.mock.lastCall![0]).toBe(next);
+});
+
 test('a subject found late never moves a frame the person has already set', async () => {
   let found = (_: never) => {};
   m.subjectOf.mockReturnValue(new Promise((r) => { found = r; }));
@@ -178,11 +214,24 @@ test('a double tap on Make the chart does not also keep the chart, unseen', asyn
   await settle(1000);
   await fireEvent.press(button('Make the chart')); // made already, so Keep is ready at once and in the same place
   await settle(200);
+  expect(button('Keep this pattern')).toBeDisabled(); // and looks it: a button that ignores a tap must not look ready
   await fireEvent.press(button('Keep this pattern'));
   await settle(500);
   expect(getData().patterns).toEqual({});
+  expect(button('Keep this pattern')).toBeEnabled();
   await fireEvent.press(button('Keep this pattern'));
   expect(Object.values(getData().patterns)).toHaveLength(1);
+});
+
+test('naming the pattern: the page moves the box above the keyboard, and dragging it puts the keyboard away so Keep can be reached', async () => {
+  await open('/new?pick=1');
+  await settle(1500);
+  await toChart();
+  // The keyboard itself is the phone's: the robot run opens it on this box, drags the page and presses Keep.
+  const page = scroller('Size')!;
+  expect(page.props).toMatchObject({ automaticallyAdjustKeyboardInsets: true, keyboardDismissMode: 'on-drag' });
+  expect(page.queryAll((n) => n.props.accessibilityLabel === 'Name of the pattern').length).toBeGreaterThan(0);
+  expect(scroller('Keep this pattern')).toBeNull();
 });
 
 test('Keep is outside the scrolling part, saves the pattern and goes on to it; Back from there is the list', async () => {

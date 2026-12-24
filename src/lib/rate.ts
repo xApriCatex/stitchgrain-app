@@ -6,9 +6,9 @@
 // come weeks later, while anyone who keeps a chart has had what the app is for. Whoever is missed then is asked at their next
 // chart or their next hundred stitches.
 //
-// The moment passes. It is held in memory only, and is gone once the app is left, two minutes after it was earned, when anything
-// goes wrong, and when it has been used. The next success earns a new one. So it can never come up hours later, in the middle
-// of something else.
+// The moment passes. It is held in memory only, and is gone once the app is left, once another pattern is opened, two minutes
+// after it was earned, when anything goes wrong, and when it has been used. The next success earns a new one. So it can never
+// come up hours later, in the middle of something else, or over a pattern it was not earned with.
 import { AppState } from 'react-native';
 import * as StoreReview from 'expo-store-review';
 
@@ -56,6 +56,8 @@ export function noteMarked(d: Data, id: string, before: number): void {
 export const noteTrouble = () => { moment = null; };
 /** Call when the app has left the screen, or has come back to it: whoever was about to be asked had gone. */
 export const noteLeft = noteTrouble;
+/** Call when a pattern's own page opens: a success with any other pattern is over. */
+export const noteOpened = (id: string) => { if (moment && moment.id !== id) moment = null; };
 
 /** Which ask is due now; 0 for none. The pattern must still be there, with its stitches still marked. */
 function due(d: Data): Asked {
