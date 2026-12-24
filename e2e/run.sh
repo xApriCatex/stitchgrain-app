@@ -277,8 +277,10 @@ for F in $FLOWS; do
     01-*)
       check_rows "holds one whole pattern with no marks" "1|1|1|1;" "select count(*), json_extract(json,'$.w') = 120, length(json_extract(json,'$.cells')) = json_extract(json,'$.w') * json_extract(json,'$.h'), json_array_length(json,'$.threads') between 5 and 20 from item where kind = 'pattern'" || { FAILED=1; break; }
       check_rows "has an empty progress row of the right length" "1|1;" "select length(replace(trim(d.json,'\"'),'0','')) = 0, length(trim(d.json,'\"')) = (length(json_extract(p.json,'$.cells')) + 3) / 4 from item d join item p on p.id = d.id and p.kind = 'pattern' where d.kind = 'done'" || { FAILED=1; break; }
+      # A tap meant for Keep that landed on the keyboard would have left a letter in it.
+      check_rows "has the name as it was typed" "My pattern;" "select json_extract(json,'$.name') from item where kind = 'pattern'" || { FAILED=1; break; }
       # The steps only the new version has must have run: a branch skipped by mistake proves nothing. They make the chart twice.
-      if [ "$NEW_BUILD" = yes ] && [ "$(steps_done 'Tap on "Make the chart"')" -lt 2 ]; then
+      if [ "$NEW_BUILD" = yes ] && { [ "$(steps_done 'Tap on "Make the chart"')" -lt 2 ] || [ "$(steps_done 'Tap on "Name of the pattern"')" -lt 1 ]; }; then
         echo "FAILED: the steps for the new version in $F did not run"; FAILED=1; break
       fi
       # Before 1.1.0 nothing was noted about asking.

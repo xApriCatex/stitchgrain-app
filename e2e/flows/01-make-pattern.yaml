@@ -1,5 +1,5 @@
 # Goes on in the app 00 left open, on the page with the photo in its frame: the chart, Back to the photo and the chart again, and
-# the pattern kept with the button that is in view without scrolling. Then the pause in which Apple's rating question is asked for.
+# the pattern named with the keyboard up and kept with the button that stays in view. Then the pause in which Apple's rating question is asked for.
 # The upgrade run takes the version on the store through it too (NEW_BUILD=no, see 00), which has none of those.
 # run.sh then checks the app's own database holds it, with real DMC threads.
 appId: app.stitchgrain
@@ -46,6 +46,35 @@ name: A photo becomes a kept pattern
           visible: ".* by .* stitches, .* threads.*"
           timeout: 90000
       - waitForAnimationToEnd
+      # The page's end first, so the box for the name is clear of the fixed button. The words typed must be in the box before anything else.
+      - swipe:
+          start: 50%,70%
+          end: 50%,20%
+          duration: 500
+      - swipe:
+          start: 50%,70%
+          end: 50%,20%
+          duration: 500
+      - waitForAnimationToEnd
+      - tapOn: "Name of the pattern"
+      - inputText: "My pattern"
+      - waitForAnimationToEnd
+      - assertVisible: "My pattern"
+# With the keyboard up: the box being typed in must be in sight above it. The keyboard lies over the button.
+- takeScreenshot: 04b-name
+- runFlow:
+    when:
+      true: ${NEW_BUILD == 'yes'}
+    commands:
+      # Dragging the page puts the keyboard away; were it still there, the tap on Keep below would land on it.
+      - swipe:
+          start: 50%,25%
+          end: 50%,45%
+          duration: 500
+      - waitForAnimationToEnd
+      - assertVisible:
+          text: "Keep this pattern"
+          enabled: true
 - tapOn: "Keep this pattern"
 - extendedWaitUntil:
     visible: ".*stitches left. Pinch to zoom.*"
