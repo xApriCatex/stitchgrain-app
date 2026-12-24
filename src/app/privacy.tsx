@@ -20,7 +20,7 @@ export default function Privacy() {
       <Body>Stitchgrain Pro is bought through Apple. Apple handles the payment; Stitchgrain only learns whether this Apple account owns Pro, and remembers that in the phone&apos;s keychain and in a small file in its own storage, so Pro works offline. To check, the app asks Apple&apos;s store whether this account owns Pro, and for its price, when it starts and when you come back to it. Opening the Stitchgrain Pro page asks for the price again.</Body>
 
       <H2>Ratings</H2>
-      <Body>Now and then, after you have marked some stitches, Stitchgrain may ask Apple to show its standard rating prompt. Apple handles any rating you give; Stitchgrain learns nothing about it.</Body>
+      <Body>Now and then, after you have kept a chart or marked some stitches, Stitchgrain may ask Apple to show its standard rating prompt, and keeps a note on this phone that it asked. Apple handles any rating you give; Stitchgrain learns nothing about it.</Body>
 
       <H2>Permissions</H2>
       <Body>Stitchgrain asks for no permissions: no location, no access to your photo library, no notifications. Choosing a photo and restoring a backup both use the phone&apos;s own pickers, which show Stitchgrain only the one you choose.</Body>
