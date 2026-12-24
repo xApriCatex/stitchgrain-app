@@ -9,11 +9,11 @@ import { getData, setSetting, unreadable, useNotices } from '@/lib/store';
 /** Stores how many asks are used. Silent: a rating is never worth an error message. */
 const mark = (n: Asked) => { try { setSetting('rateAsked', n); return true; } catch { return false; } };
 
-/** For the root layout. Leaving the app ends the moment; opening it only writes down what an older version had used up. */
+/** For the root layout. Leaving the app, even for the lock screen, ends the moment; opening it only writes down what an older version had used up. */
 export function useRatingUpkeep() {
   useEffect(() => {
     if (!unreadable()) writeDownAsks(getData(), mark);
-    const s = AppState.addEventListener('change', (now) => { if (now === 'background') noteLeft(); });
+    const s = AppState.addEventListener('change', noteLeft); // going or coming back, whichever is heard first
     return () => s.remove();
   }, []);
 }

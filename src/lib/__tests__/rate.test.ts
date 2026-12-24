@@ -59,17 +59,15 @@ test('a prompt the phone could not put up was not asked: the note is taken back,
   expect([mockAsk.mock.calls.length, d.settings.rateAsked]).toEqual([2, 1]);
 });
 
-test("either clock ends the moment: the phone's own set on by hours, or the steady one", async () => {
-  const wall = jest.spyOn(Date, 'now'), t = Date.now();
+test('the moment is over after two minutes, whatever the phone\'s own clock says', async () => {
   noteKept('pattern1');
-  wall.mockReturnValue(t + 3 * 3600_000);
+  const steady = performance.now(), wall = Date.now();
+  const now = jest.spyOn(performance, 'now').mockReturnValue(steady + 121_000);
+  jest.spyOn(Date, 'now').mockReturnValue(wall - 3600_000); // set back an hour meanwhile
   await ask();
-  wall.mockRestore();
-  noteKept('pattern1');
-  const steady = performance.now();
-  jest.spyOn(performance, 'now').mockReturnValue(steady + 121_000);
+  now.mockReturnValue(steady + 1000);
   await ask();
-  expect(mockAsk).not.toHaveBeenCalled();
+  expect(mockAsk).not.toHaveBeenCalled(); // gone, not only waiting
 });
 
 test('every further hundred stitches is a success of its own', async () => {

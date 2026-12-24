@@ -146,6 +146,15 @@ test('fault (a): the app is left before the question comes; hours later nothing 
   expect(mockAsk).toHaveBeenCalledTimes(1);
 });
 
+test('fault (a), a phone that slept: coming back ends the moment even when the going was never heard', async () => {
+  before(null);
+  await open();
+  await keepOne();
+  await act(async () => { onApp.forEach((f) => f('active')); }); // the only clock that counts stood still
+  await settle(60_000);
+  expect([mockAsk.mock.calls.length, asked()]).toEqual([0, 0]);
+});
+
 test('fault (a), without leaving: two minutes after the success the moment is over', async () => {
   before(null);
   await open();

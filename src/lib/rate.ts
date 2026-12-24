@@ -22,11 +22,12 @@ export const MANY = 2000;
 export const MOMENT_MS = 120_000;
 
 export type Asked = 0 | 1 | 2;
-type Moment = { id: string; /** Stitches that must still be done for it to count. */ need: number; steady: number; wall: number };
+type Moment = { id: string; /** Stitches that must still be done for it to count. */ need: number; at: number };
 let moment: Moment | null = null;
-const earn = (id: string, need: number) => { moment = { id, need, steady: performance.now(), wall: Date.now() }; };
-// The steady clock can stand still while the phone sleeps, and the other can be set: either saying "over" is enough.
-const over = (m: Moment) => Math.max(performance.now() - m.steady, Math.abs(Date.now() - m.wall)) > MOMENT_MS;
+const earn = (id: string, need: number) => { moment = { id, need, at: performance.now() }; };
+// This clock cannot be set back, but it can stand still while the phone sleeps. A phone cannot sleep without the app being left,
+// and that ends the moment by itself (noteLeft).
+const over = (m: Moment) => performance.now() - m.at > MOMENT_MS;
 
 const count = (d: Data, id: string) => (Object.hasOwn(d.patterns, id) ? tally(d.patterns[id], d.done[id]).reduce((n, t) => n + t.done, 0) : -1);
 
@@ -53,7 +54,7 @@ export function noteMarked(d: Data, id: string, before: number): void {
 
 /** Call when something went wrong or was refused: nothing is asked until the next success. */
 export const noteTrouble = () => { moment = null; };
-/** Call when the app has left the screen: whoever was about to be asked has gone. */
+/** Call when the app has left the screen, or has come back to it: whoever was about to be asked had gone. */
 export const noteLeft = noteTrouble;
 
 /** Which ask is due now; 0 for none. The pattern must still be there, with its stitches still marked. */
